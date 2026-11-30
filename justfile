@@ -1,6 +1,13 @@
 # ESP32 justfile module recipes
 mod esp
 
+[unix]
+set shell := ["sh", "-cu"]
+
+# Windows compat
+[windows]
+set shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command"]
+
 # Default: list all available commands
 [private]
 default:

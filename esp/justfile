@@ -2,6 +2,13 @@
 
 set no-cd
 
+[unix]
+set shell := ["sh", "-cu"]
+
+# Windows compat
+[windows]
+set shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command"]
+
 board := "esp32:esp32:XIAO_ESP32C6" # probably wont change
 
 setup:
