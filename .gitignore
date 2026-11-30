@@ -1,4 +1,10 @@
-.ninja_log
+**/.venv/
+**/build/
+**/.cache/
+**/__pycache__/
+**/__cmake_systeminformation
+**/.DS_Store
+**/.ninja_log
 
 # This list of files to ignore includes common, tool- or user-specific files that
 # are typically not checked into a version control system (VCS). It is a superset
@@ -175,4 +181,4 @@ sim/build/
 sim/out/
 
 # Wand recogniser laptop test binary
-esp/OLD-wand/test/test_shapes
+esp/wand/test/test_shapes

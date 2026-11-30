@@ -1,3 +1,18 @@
+# ESP32 justfile module recipes
+mod esp
+
+[unix]
+set shell := ["sh", "-cu"]
+
+# Windows compat
+[windows]
+set shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command"]
+
+# Default: list all available commands
+[private]
+default:
+    @just --list
+
 # Simulator with auto-rebuild on save. `just watch 2` for two chained panels.
 watch panels="1":
     make -C sim watch PANELS={{panels}}
@@ -18,42 +33,17 @@ demo panels="2" port="":
     make -C sim build/bns-sim-{{panels}}p PANELS={{panels}} -s
     cd sim && ./build/bns-sim-{{panels}}p --serial "$port"
 
-# Flash xmc-base, xmc-wand, or legacy ESP32 wand/receiver (USB, auto port).
-flash target="xmc-base" port="":
-    #!/bin/sh
-    set -e
-    case "{{target}}" in
-    xmc-base)
-        cd base
-        make build -j8
-        make program -j8
-        ;;
-    xmc-wand)
-        cd wand
-        make build -j8
-        make program -j8
-        ;;
-    wand|receiver)
-        port="{{port}}"
-        if [ -z "$port" ]; then
-            set -- /dev/cu.usbmodem*
-            if [ "$#" -ne 1 ] || [ ! -e "$1" ]; then
-                echo "found: $*"; echo "pass the port: just flash {{target}} /dev/cu.usbmodemXXXX"; exit 1
-            fi
-            port="$1"
-        fi
-        command -v idf.py >/dev/null || . "${IDF_PATH:-$HOME/esp/esp-idf}/export.sh" >/dev/null
-        if [ "{{target}}" = wand ]; then
-            cd esp/OLD-wand
-        else
-            cd esp/receiver
-        fi
-        idf.py -p "$port" build flash
-        ;;
-    *)
-        echo "unknown target {{target}}: use xmc-base, xmc-wand, wand, or receiver"; exit 1
-        ;;
-    esac
+# Build a make target (XMC project, `wand` or `base`)
+build target:
+    echo "building: {{target}}..."
+    cd {{target}} && make build -j8
+    echo "built: {{target}}."
+
+# Flash a make target (XMC project, `wand` or `base`)
+flash target: (build target)
+    echo "flashing: {{target}}..."
+    cd {{target}} && make program -j8
+    echo "flashed: {{target}}."
 
 # Regenerate base/src/assets/anim_assets.c from art/*.sprite
 sprites:
