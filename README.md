@@ -3,10 +3,10 @@ A two-player magic dueling game like Clash Royale using motion tracking wands.
 
  - Group: 20
  - Members:
-  - Julian Carrier (`Mo0nbase`)
-  - Jack Hammerberg (`jhammerberg`)
-  - Ryan Dunlap (`radunlap`)
-  - Tyler Aldave (`taldave`)
+    - Julian Carrier (`Mo0nbase`)
+    - Jack Hammerberg (`jhammerberg`)
+    - Ryan Dunlap (`radunlap`)
+    - Tyler Aldave (`taldave`)
 
 ## Summary
 
