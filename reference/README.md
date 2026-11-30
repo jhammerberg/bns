@@ -7,6 +7,7 @@ Primary sources for our hardware.
   bno055/        wand IMU: Bosch datasheet
   xiao-esp32c6/  radio: ESP32-C6 datasheet, XIAO schematic/pinout/wiki, ESP-NOW guide
   hub75-panel/   P3 64x64 panel: FM6124 driver datasheet (Chinese)
+  pcm5102/       audio DAC: TI datasheet, Adafruit guide and schematic, wiring
 
 
 - Panels: generic HUB75, FM6124 drivers, no init sequence. We can chain both for

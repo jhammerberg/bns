@@ -1,0 +1,547 @@
+                       Adafruit PCM510x I2S DAC
+                                     Created by Liz Clark
+
+
+
+
+                        https://learn.adafruit.com/adafruit-pcm510x-i2s-dac
+
+
+                        Last updated on 2026-11-02 06:49:23 PM UTC
+
+
+
+
+©Adafruit Industries                                                          Page 1 of 16
+ Table of Contents
+
+ Overview                                          3
+
+ Pinouts                                           6
+ • Power Pins
+ • I2S Pins
+ • Audio Output
+ • Control Pins
+
+ CircuitPython                                     8
+ • CircuitPython Microcontroller Wiring
+ • CircuitPython Tone Playback
+ • WAV Playback
+
+ Arduino                                          11
+ • Wiring
+ • Tone Example Code
+ • Audio Playback Example Code
+
+ Downloads                                        15
+ • Files
+ • Schematic and Fab Print
+ • 3D Model
+
+
+
+
+©Adafruit Industries                      Page 2 of 16
+ Overview
+
+
+
+
+        Text         This guide is for both the PCM5100 and the PCM5102. Both
+        emphasized boards have identical functionality, the only difference is the
+        with a blue signal-to-noise/dynamic range (100dB for the PCM5100 and
+        exclamation: 112dB for the PCM5102).
+
+
+
+
+ We stock a lot of chips and development boards that are able to do high quality
+ digital I2S out, which makes for great quality audio playback. That's great when you
+ have enough processing power to decode WAVs or MP3s in real time. However, we
+ don't have a good selection of I2S DAC boards...until now! We really love the sounds
+ coming out of the Adafruit PCM5102 I2S DAC with Line Level Output - it's got clean,
+ excellent-quality stereo audio and does not need any MCLK or I2C configuration.
+ Literally just pipe some I2S audio in and it will just work.
+
+
+
+
+©Adafruit Industries                                                           Page 3 of 16
+ The PCM510x comes in a few different varieties: we've got the the good-quality
+ PCM5100 with 100dB signal-to-noise/dynamic range, and the excellent-quality
+ PCM5102 with 112dB. The '02 is a little more expensive but they are both quite good
+ for any use and are pin-compatible so one may swap between the two.
+
+
+
+
+ This breakout makes I2S digital audio easy: all you need to do is power it with 3.3 to
+ 5VDC, and provide BCLK (bit clock), WSEL (left/right word select), and DIN (data in).
+ The data lines are 3.3V logic only. By default it's configured for I2S but you can also
+
+
+
+©Adafruit Industries                                                            Page 4 of 16
+ do Left-Justified by toggling the Format pin. Audio can be 16, 24 or 32-bit wide, the
+ chip will automagically determine the right format from the WSEL / BCLK ratio. No
+ MCLK pin is needed, the chip will auto-generate it internally from the bit clock - or you
+ can provide it on the MCLK input if you want.
+
+
+
+
+ Other breakout pads provide: filtering (change from normal to low-latency by pulling
+ high), mute (pull low to quickly set the outputs to ground), and de-emphasis for
+ 44.1khz audio (default is off). The audio outputs are also available on breakout pads if
+ you want to wire directly without using the 3.5mm jack.
+
+ Audio output is not AC-coupled because it is centered on ground: you can plug it into
+ anything that is either AC coupled or has the same ground reference. Note that this is
+ a line-level output, it cannot drive headphones - the output is for no less than 1K ohm
+ loads!
+
+ Each order comes with one I2S Stereo DAC breakout and some header you can
+ solder on for breadboard usage.
+
+
+
+
+©Adafruit Industries                                                            Page 5 of 16
+ Pinouts
+
+
+
+
+        Text        This guide is for both the PCM5100 and the PCM5102. Both
+        emphasizedboards have identical functionality, the only difference is the
+        with a blue signal-to-noise/dynamic range (100dB for the PCM5100 and
+        info:       112dB for the PCM5102).
+
+
+
+
+ Power Pins
+     • VIN - this is the power pin. It can be powered with 3.3 to 5VDC, however, the
+       data lines are 3.3V logic only.
+     • 3V - this is the 3.3V output from the onboard regulator
+     • GND - common ground for power and logic
+
+
+
+
+        Text emphasized with a yellow           The data lines are 3.3V logic level
+        exclamation:                            only
+
+
+
+
+ I2S Pins
+     • WSEL (Word Select or Left/Right Clock) - this is the pin that tells the DAC when
+       the data is for the left channel and when it's for the right channel.
+
+
+
+
+©Adafruit Industries                                                            Page 6 of 16
+     • DIN (Data In) - This is the pin that has the actual data coming in, both left and
+       right data are sent on this pin, the WSEL pin indicates when left or right is being
+       transmitted.
+     • BCK (Bit Clock) - This is the pin that tells the amplifier when to read data on the
+       data pin.
+     • MCK (Main clock, optional) - This pin is optional for the PCM510x because it will
+       auto-generate the main clock internally from BCK.
+
+
+
+ Audio Output
+ The audio output from this breakout is line-level. It is not AC-coupled because it is
+ centered on ground. You can plug it into anything that is either AC coupled or has the
+ same ground reference.
+
+
+     • Lout - This is the left channel audio output
+     • Rout - This is the right channel audio output
+     • G - This is a clean analog ground signal for the audio output
+     • 3.5mm output jack - This is the onboard output audio jack. Note that it cannot
+       drive headphones - the output is for no less than 1K ohm loads!
+
+
+
+
+        Text emphasized with a     Note that it cannot drive headphones - the
+        yellow exclamation:        output is for no less than 1K ohm loads!
+
+
+
+
+ Control Pins
+     • DE - This is the de-emphasis pin for 44.1khz audio. By default it is off.
+     • FIL - This is the filter pin. You can change the filter from normal to low-latency by
+       pulling the pin high.
+     • MU - This is the mute pin. You can pull this pin low to set the outputs to ground.
+     • FM - This is the format pin. You can change the format from I2S to Left justified
+       by pulling the pin high.
+
+
+
+
+©Adafruit Industries                                                              Page 7 of 16
+ CircuitPython
+ It's easy to use the PCM510x I2S DAC with CircuitPython and the builtin audiobusio
+ module. This module allows you to easily write Python code that lets you play audio.
+
+
+
+ CircuitPython Microcontroller Wiring
+ First wire up the DAC to your board exactly as follows. The following is the DAC wired
+ to a Feather RP2040:
+
+
+
+
+                                                            Board 3.3V to DAC VIN (red wire)
+                                                            Board GND to DAC GND (black wire)
+                                                            Board D9 to DAC BCK (yellow wire)
+                                                            Board D10 to DAC WSEL (green wire)
+                                                            Board D11 to DAC DIN (blue wire)
+                                                            DAC 3.5mm output to line-level speaker
+
+
+
+
+ CircuitPython Tone Playback
+ Click the Download Project Bundle button below to download the code.py file in a zip
+ file. Extract the contents of the zip, and copy the code.py file to
+ your CIRCUITPY drive.
+
+     1   # SPDX-FileCopyrightText: 2021 Kattni Rembor for Adafruit Industries
+    2    # SPDX-License-Identifier: MIT
+    3    """
+    4    CircuitPython I2S Tone playback example.
+    5    Plays a tone for one second on, one
+    6    second off, in a loop.
+     7   """
+    8    import time
+    9    import array
+   10    import math
+    11   import audiocore
+   12    import board
+   13    import audiobusio
+   14
+   15    audio = audiobusio.I2SOut(board.D9, board.D10, board.D11)
+   16
+   17    tone_volume = 0.1 # Increase this to increase the volume of the tone.
+
+
+
+©Adafruit Industries                                                                     Page 8 of 16
+   18    frequency = 440 # Set this to the Hz of the tone you want to generate.
+   19    length = 8000 // frequency
+   20    sine_wave = array.array("h", [0] * length)
+   21    for i in range(length):
+   22       sine_wave[i] = int((math.sin(math.pi * 2 * i / length)) * tone_volume * (2 ** 15 - 1))
+   23    sine_wave_sample = audiocore.RawSample(sine_wave)
+   24
+   25    while True:
+   26      audio.play(sine_wave_sample, loop=True)
+   27      time.sleep(1)
+   28      audio.stop()
+   29      time.sleep(1)
+         https://github.com/adafruit/Adafruit_Learning_System_Guides/blob/main/PCM510x_Examples/CircuitPython_Tone/code.py
+
+
+
+
+ Once successfully copied, you'll begin hearing a one second 440Hz tone, every other
+ second.
+
+
+
+ WAV Playback
+ Click the Download Project Bundle button below to download the code.py file and
+ the StreetChicken.wav file in a zip file. Extract the contents of the zip, and copy
+ the code.py and StreetChicken.wav files to your CIRCUITPY drive.
+
+ Your CIRCUITPY drive contents should resemble the following.
+
+
+
+
+     1   # SPDX-FileCopyrightText: 2021 Kattni Rembor for Adafruit Industries
+    2    # SPDX-License-Identifier: MIT
+    3    """
+    4    CircuitPython I2S WAV file playback.
+    5    Plays a WAV file once.
+    6    """
+     7   import audiocore
+    8    import board
+    9    import audiobusio
+   10
+    11   audio = audiobusio.I2SOut(board.D9, board.D10, board.D11)
+   12
+   13    with open("StreetChicken.wav", "rb") as wave_file:
+
+
+
+©Adafruit Industries                                                                                          Page 9 of 16
+   14      wav = audiocore.WaveFile(wave_file)
+   15
+   16      print("Playing wav file!")
+    17     audio.play(wav)
+   18      while audio.playing:
+   19         pass
+   20
+   21    print("Done!")
+         https://github.com/adafruit/Adafruit_Learning_System_Guides/blob/main/PCM510x_Examples/CircuitPython_WAV/code.py
+
+
+
+
+ Once successfully copied, you'll hear the Street Chicken WAV file play once.
+
+
+
+
+©Adafruit Industries                                                                                       Page 10 of 16
+ Arduino
+ Using the PCM510x I2S DAC with Arduino involves wiring up the DAC and running the
+ provided example code.
+
+
+
+ Wiring
+ You can power the DAC with 3.3 to 5VDC, however, the data lines are 3.3V logic only.
+ You'll want to use a 3.3V logic level board.
+
+ Here is an Adafruit Feather RP2040 wired up to the DAC:
+
+
+
+
+                                                            Board 3.3V to DAC VIN (red wire)
+                                                            Board GND to DAC GND (black wire)
+                                                            Board D9 to DAC BCK (yellow wire)
+                                                            Board D10 to DAC WSEL (green wire)
+                                                            Board D11 to DAC DIN (blue wire)
+                                                            DAC 3.5mm output to line-level speaker
+
+
+
+
+        Text emphasized with a blue                No additional libraries are required for
+        exclamation:                               these examples.
+
+
+
+
+ Tone Example Code
+    1    // SPDX-FileCopyrightText: 2016 Sandeep Mistry
+    2    // SPDX-FileCopyrightText: 2022 Earle F. Philhower, III
+    3    // SPDX-FileCopyrightText: 2023 Ladyada for Adafruit Industries
+    4    //
+    5    // SPDX-License-Identifier: MIT
+    6
+    7    /*
+    8      This example generates a square wave based tone at a specified frequency
+    9      and sample rate. Then outputs the data using the I2S interface to a
+
+
+
+©Adafruit Industries                                                                     Page 11 of 16
+   10         MAX08357 I2S Amp Breakout board.
+     11
+   12         created 17 November 2016
+    13        by Sandeep Mistry
+    14        modified for RP2040 by Earle F. Philhower, III <earlephilhower@yahoo.com>
+   15
+   16
+    17         bool setBCLK(pin_size_t pin);
+   18          - This assigns two adjacent pins - the pin after this one (one greater)
+   19            is the WS (word select) signal, which toggles before the sample for
+   20            each channel is sent
+   21
+   22          bool setDATA(pin_size_t pin);
+   23          - Sets the DOUT pin, can be any valid GPIO pin
+   24     */
+   25
+   26     #include <I2S.h>
+   27
+   28     // Create the I2S port using a PIO state machine
+   29     I2S i2s(OUTPUT);
+   30
+    31    // GPIO pin numbers on Feather RP2040
+   32     #define pBCLK D9 // BITCLOCK
+   33     #define pWS D10 // LRCLOCK
+   34     #define pDOUT D11 // DATA
+   35
+   36     const int frequency = 440; // frequency of square wave in Hz
+   37     const int amplitude = 500; // amplitude of square wave
+   38     const int sampleRate = 16000; // 16 KHz is a good quality
+   39
+   40     const int halfWavelength = (sampleRate / frequency); // half wavelength of square wave
+    41
+   42     int16_t sample = amplitude; // current sample value
+   43     int count = 0;
+   44
+   45     void setup() {
+   46      Serial.begin(115200);
+   47      while (!Serial) delay(10);
+   48      Serial.println("I2S simple tone");
+   49
+   50         i2s.setBCLK(pBCLK);
+   51         i2s.setDATA(pDOUT);
+   52         i2s.setBitsPerSample(16);
+   53
+   54         // start I2S at the sample rate with 16-bits per sample
+   55         if (!i2s.begin(sampleRate)) {
+   56           Serial.println("Failed to initialize I2S!");
+   57           while (1); // do nothing
+   58         }
+   59
+   60     }
+   61
+   62     void loop() {
+   63      if (count % halfWavelength == 0) {
+   64        // invert the sample every half wavelength count multiple to generate square wave
+   65        sample = -1 * sample;
+
+
+
+
+©Adafruit Industries                                                                               Page 12 of 16
+   66            }
+   67
+   68            // write the same sample twice, once for left and once for the right channel
+   69            i2s.write(sample);
+   70            i2s.write(sample);
+    71
+   72            // increment the counter for the next sample
+   73            count++;
+   74        }
+         https://github.com/adafruit/Adafruit_Learning_System_Guides/blob/main/PCM510x_Examples/Arduino_Tone/Arduino_Tone.ino
+
+
+
+
+ Once you have uploaded the sketch to your board, you'll hear a tone.
+
+ You can change the frequency (pitch) of the tone by updating the frequency
+ variable.
+
+     1       const int frequency = 440; // frequency of square wave in Hz
+
+
+
+
+ Audio Playback Example Code
+
+ This example plays a PCM audio file when the Boot button is pressed. Check out this
+ Python script to convert WAV files to PCM files ().
+
+ Click the button below to download the source code and header file. Unzip it, and
+ open it with the Arduino IDE.
+
+                                              Arduino_Audio_Playback.zip
+
+
+
+ When you open the code in the Arduino IDE, you will see the Arduino sketch code in
+ one tab, and the header file in a second tab.
+
+
+
+
+©Adafruit Industries                                                                                           Page 13 of 16
+ Once you've uploaded the sketch to your board, you'll hear the startup tone play in a
+ loop with a short pause.
+
+      1   // SPDX-FileCopyrightText: 2023 Ladyada for Adafruit Industries
+     2    //
+     3    // SPDX-License-Identifier: MIT
+     4
+     5    /*
+     6      This example plays a 'raw' PCM file from memory to I2S
+      7   */
+     8
+     9    #include <I2S.h>
+   10
+     11   #include "startup.h" // audio file in flash
+   12
+    13    // Create the I2S port using a PIO state machine
+    14    I2S i2s(OUTPUT);
+   15
+   16     // GPIO pin numbers on Feather RP2040
+    17    #define pBCLK D9 // BITCLOCK
+   18     #define pWS D10 // LRCLOCK
+   19     #define pDOUT D11 // DATA
+   20
+   21     void setup() {
+   22       Serial.begin(115200);
+   23       while (!Serial) delay(10);
+   24       Serial.println("I2S playback demo");
+   25     }
+   26
+   27     void loop() {
+   28     }
+   29
+   30     void setup1() {
+    31      i2s.setBCLK(pBCLK);
+   32       i2s.setDATA(pDOUT);
+   33       i2s.setBitsPerSample(16);
+   34     }
+   35
+   36     void loop1() {
+   37       // the main loop will tell us when it wants us to play!
+   38         play_i2s(startupAudioData, sizeof(startupAudioData), startupSampleRate);
+   39         delay(1000);
+   40     }
+    41
+   42     void play_i2s(const uint8_t *data, uint32_t len, uint32_t rate) {
+   43      // start I2S at the sample rate with 16-bits per sample
+   44      if (!i2s.begin(rate)) {
+   45        Serial.println("Failed to initialize I2S!");
+   46        delay(500);
+   47        i2s.end();
+   48        return;
+   49      }
+   50
+   51      for(uint32_t i=0; i<len; i++) {
+   52       uint16_t sample = (uint16_t)data[i] << 6; // our data is 10 bit but we want 16 bit so we add some gain
+   53       // write the same sample twice, once for left and once for the right channel
+
+
+
+©Adafruit Industries                                                                                    Page 14 of 16
+   54           i2s.write(sample);
+   55           i2s.write(sample);
+   56          }
+   57          i2s.end();
+   58      }
+               https://github.com/adafruit/Adafruit_Learning_System_Guides/blob/main/PCM510x_Examples/Arduino_Audio_Playback/
+               Arduino_Audio_Playback.ino
+
+
+
+
+ Downloads
+ Files
+        • PCM510x Datasheet ()
+        • EagleCAD PCB Files on GitHub ()
+        • Fritzing object in the Adafruit Fritzing Library ()
+        • 3D models on GitHub ()
+
+
+
+ Schematic and Fab Print
+
+
+
+
+©Adafruit Industries                                                                                           Page 15 of 16
+ 3D Model
+
+
+
+
+©Adafruit Industries   Page 16 of 16
+
