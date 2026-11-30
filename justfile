@@ -19,12 +19,17 @@ demo panels="2" port="":
     cd sim && ./build/bns-sim-{{panels}}p --serial "$port"
 
 # Flash a board: xmc (kit J-Link on X101), wand or receiver (ESP32-C6 USB, auto port)
-flash target="xmc" port="":
+flash target="xmc-base" port="":
     #!/bin/sh
     set -e
     case "{{target}}" in
-    xmc)
+    xmc-base)
         cd base
+        make build -j8
+        make program -j8
+        ;;
+    xmc-wand)
+        cd wand
         make build -j8
         make program -j8
         ;;
@@ -42,7 +47,7 @@ flash target="xmc" port="":
         idf.py -p "$port" build flash
         ;;
     *)
-        echo "unknown target {{target}}: use xmc, wand or receiver"; exit 1
+        echo "unknown target {{target}}: use xmc-base, xmc-wand, wand, or receiver"; exit 1
         ;;
     esac
 

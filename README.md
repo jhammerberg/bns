@@ -6,6 +6,7 @@ ESP-NOW to a receiver ESP32-C6, which forwards them over UART to the
 XMC4700 base driving two HUB75 panels.
 
   base/       XMC4700 Relax Kit game + display (C, ModusToolbox)
+  wand/       XMC1400 2Go starter firmware (C, ModusToolbox)
   esp/wand/   XIAO ESP32-C6 in each wand (C, ESP-IDF)
   esp/receiver/  XIAO ESP32-C6 at the base (C, ESP-IDF)
   common/     protocol.h, shared by base and esp
@@ -24,9 +25,14 @@ Build:
 - sounds: just sounds  regenerate sound_assets.{c,h}; just synth re-makes the WAVs
 - test: just test
 
-- base: cd base && make getlibs && make build   (make program to flash)
-  If ModusToolbox is not in a default location, set CY_TOOLS_PATHS.
-  VS Code: run `make vscode` in base/, then open base/.
+- base: `cd base && make getlibs && make build`
+- wand: `cd wand && make getlibs && make build`
+- For either ModusToolbox project, run `make program` to flash or
+  `make vscode` to generate a VS Code workspace. Set `CY_TOOLS_PATHS`
+  if ModusToolbox is installed outside the default locations.
+- For `wand/`, you can save custom paths in `wand/local.mk` (ignored by Git).
+  Set `CY_TOOLS_PATHS` to the `tools_X.Y` directory and, if GCC is installed
+  separately, set `CY_COMPILER_PATH` to its installation directory (the parent of `bin`).
 - esp:  . ~/esp/esp-idf/export.sh (ESP-IDF v6.1.1), then
   cd esp/wand && idf.py build flash monitor
   Wand 2: idf.py menuconfig -> BNS wand -> Wand ID = 2.
