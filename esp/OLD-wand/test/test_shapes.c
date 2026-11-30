@@ -1,5 +1,5 @@
 // Laptop test for main/shape.c against the recordings in captures/.
-//   make -C test        (from esp/wand)
+//   make -C test        (from esp/OLD-wand)
 // 1. Each recorded stroke, processed by the C code, must match the template
 //    tools/gen_templates.py made from it (checks the port is faithful).
 // 2. Leave-one-out: each stroke vs all the other templates must be recognised.

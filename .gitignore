@@ -153,6 +153,7 @@ ehthumbs_vista.db
 # ModusToolbox: shared libs (make getlibs), query cache, AI-extension session,
 # VS Code workspace (regenerate with `make vscode` in base/)
 mtb_shared/
+/wand/local.mk
 .mtbqueryapi
 .modustoolbox/
 *.code-workspace
@@ -174,4 +175,4 @@ sim/build/
 sim/out/
 
 # Wand recogniser laptop test binary
-esp/wand/test/test_shapes
+esp/OLD-wand/test/test_shapes

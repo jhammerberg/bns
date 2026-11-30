@@ -25,6 +25,7 @@ typedef struct {
     uint16_t volume;  // 0..MIXER_FULL
     uint16_t pitch;   // MIXER_FULL = as recorded, 128 = an octave down
     uint8_t priority; // with all voices busy, replaces one of lower or equal priority
+    bool loop;
 } mixer_request_t;
 
 // output_hz: the rate mixer_render()'s samples are played at

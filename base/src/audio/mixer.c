@@ -12,6 +12,7 @@ typedef struct {
     uint32_t volume;
     uint32_t started; // start order, for replacing the oldest
     uint8_t priority;
+    bool loop;
 } voice_t;
 
 static voice_t voices[MIXER_VOICES];
@@ -71,6 +72,7 @@ static void start_queued(void) {
                 .volume = r.volume,
                 .started = start_count++,
                 .priority = r.priority,
+                .loop = r.loop,
             };
         }
     }
@@ -82,15 +84,20 @@ static void add_voice(voice_t *v, int32_t *sum, uint32_t count) {
     const uint32_t length = v->sound->count;
     for (uint32_t i = 0; i < count; ++i) {
         const int32_t a = samples[v->index];
-        const int32_t b = v->index + 1U < length ? samples[v->index + 1U] : 0;
+        const int32_t b = v->index + 1U < length ? samples[v->index + 1U] : v->loop ? samples[0] : 0;
         const int32_t s = a + (b - a) * (int32_t)(v->fraction >> 2) / 16384;
         sum[i] += s * (int32_t)v->volume / (int32_t)MIXER_FULL;
         v->fraction += v->step;
         v->index += v->fraction >> 16;
         v->fraction &= 0xFFFFU;
         if (v->index >= length) {
-            v->sound = NULL;
-            return;
+            if(v->loop) {
+                v->index -= length;
+            } else {
+                v->sound = NULL;
+                return;
+            }
+            
         }
     }
 }

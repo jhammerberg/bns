@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build main/shape_templates.h from the recorded strokes in captures/*.csv.
 
-Run from esp/wand:   python3 tools/gen_templates.py
+Run from esp/OLD-wand:   python3 tools/gen_templates.py
 
 This is also the reference implementation of the stroke processing in
 main/shape.c (quaternion -> 2D path -> $P), so keep the two in step.

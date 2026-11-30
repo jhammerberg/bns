@@ -11,6 +11,7 @@ extern const sound_t SOUND_FIRE_CAST; // 0.45 s
 extern const sound_t SOUND_FIRE_HIT; // 0.96 s
 extern const sound_t SOUND_FIZZLE; // 0.30 s
 extern const sound_t SOUND_HEAL; // 0.64 s
+extern const sound_t SOUND_MUSIC; // 24.00 s
 extern const sound_t SOUND_SHIELD_UP; // 0.53 s
 extern const sound_t SOUND_START; // 0.50 s
 extern const sound_t SOUND_VICTORY; // 1.35 s
