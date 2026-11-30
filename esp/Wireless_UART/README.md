@@ -17,6 +17,11 @@ The second serial interface is provided via the USB port. This interface is used
 
 ## Using the Command Line Interface
 Once the device is flashed, you can connect to the USB port and open up the com port at 115200 baud. Sending "help" will list out all the available commands. Many of the commands are used to set the various parameters. Sending "stat" will list out the current values for all the different parameters. Below are a list of the various parameters and how you should use them.
+#### Sending and receiving text
+Set the USB serial monitor to send a newline, then enter `send Hello from wand 1`. The newline submits the command. The command sends up to 1469 bytes of text to the configured peer or broadcast address.
+
+The receiving board prints `RX: Hello from wand 1` on its USB console and also outputs the original bytes on D6/TX. The console echoes each packet containing only printable ASCII, tabs, or line endings, including text that arrived from another board's physical UART.
+
 #### WiFi Channel
 This is the wifi channel that will be used to send and receive the ESPNow data packets. All devices need to be on the same channel in order to talk to each other. You might want to change this channel from the default (1) if that channel is congested. Possible channels are 1 - 11. Some channels overlap with the exception of channel 1, 6, and 11. You can change the channel by using the "channel" command followed by the channel number. 
 #### Sub Channel

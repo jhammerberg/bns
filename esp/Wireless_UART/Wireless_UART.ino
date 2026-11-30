@@ -20,6 +20,7 @@
 #define LED_PIN 15
 
 #define RING_BUF_SIZE 32
+constexpr size_t MAX_PAYLOAD_SIZE = ESP_NOW_MAX_DATA_LEN_V2 - 1;
 
 hw_timer_t *LED_timer = NULL;
 bool led_on = false;
@@ -35,12 +36,13 @@ Command cmdWifiChannel;
 Command cmdSubChannel;
 Command cmdUartBaud;
 Command cmdSetPeer;
+Command cmdSend;
 Command cmdDebugBaud;
 Command cmdReset;
 Command cmdHelp;
 
 struct RX_Buf_Packet {
-  byte buffer[1469];
+  byte buffer[MAX_PAYLOAD_SIZE];
   uint length;
 };
 
@@ -48,7 +50,7 @@ struct RX_Buf_Packet {
 RX_Buf_Packet rx_ring_buffer[RING_BUF_SIZE];
 volatile byte head = 0;
 volatile byte tail = 0;
-byte wifi_tx_buffer[1470];
+byte wifi_tx_buffer[MAX_PAYLOAD_SIZE + 1];
 
 //mux for buffer writes and reads
 portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
@@ -66,7 +68,7 @@ uint8_t broadcastAddress[] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 Preferences nvmem;
 
 void OnDataRecv(const esp_now_recv_info *recv_info, const uint8_t *data, int len){
-  if(data[0] != sub_channel) return;
+  if (len <= 1 || len > ESP_NOW_MAX_DATA_LEN_V2 || data[0] != sub_channel) return;
   portENTER_CRITICAL(&mux);
   if(((head+1)%RING_BUF_SIZE) == tail){
     portEXIT_CRITICAL(&mux);
@@ -81,6 +83,32 @@ void OnDataRecv(const esp_now_recv_info *recv_info, const uint8_t *data, int len
 
 void OnDataSent(const wifi_tx_info_t *tx_info, esp_now_send_status_t status) {
     espnow_send_ready = true;
+}
+
+// Both UART and CLI sends use the same peer and sub-channel header.
+bool sendPayload(size_t length) {
+  wifi_tx_buffer[0] = sub_channel;
+  espnow_send_ready = false;
+  if (esp_now_send(broadcastAddress, wifi_tx_buffer, length + 1) == ESP_OK) {
+    return true;
+  }
+  espnow_send_ready = true;
+  Serial.println("Error sending via ESPNow");
+  return false;
+}
+
+void printReceivedText(const byte *data, size_t length) {
+  if (!Serial) return;
+
+  // The wire format has no text flag. Only echo printable ASCII and line whitespace.
+  for (size_t i = 0; i < length; ++i) {
+    byte c = data[i];
+    if ((c < ' ' || c > '~') && c != '\t' && c != '\r' && c != '\n') return;
+  }
+
+  Serial.print("RX: ");
+  Serial.write(data, length);
+  if (data[length - 1] != '\n') Serial.println();
 }
 
 //timer to keep LED on for at least 50ms
@@ -217,6 +245,26 @@ void setPeerCallback(cmd* c){
 
 }
 
+void sendCallback(cmd* c) {
+  Command cmd(c);
+  String message = cmd.getArg(0).getValue();
+  if (message.length() == 0) {
+    Serial.println("Usage: send <text>");
+    return;
+  }
+  if (message.length() > MAX_PAYLOAD_SIZE) {
+    Serial.printf("Text exceeds the %u-byte payload limit\r\n", (unsigned)MAX_PAYLOAD_SIZE);
+    return;
+  }
+  if (!espnow_send_ready) {
+    Serial.println("ESP-NOW is busy. Try again.");
+    return;
+  }
+
+  memcpy(wifi_tx_buffer + 1, message.c_str(), message.length());
+  if (sendPayload(message.length())) Serial.println("Text queued for transmission");
+}
+
 //reset
 void resetCallback(cmd* c) {
   // Remove the OLD peer first (before the address is overwritten)
@@ -331,6 +379,9 @@ void setup() {
   cmdSetPeer = cli.addSingleArgCmd("peer", setPeerCallback);
   cmdSetPeer.setDescription("  Set the receiving peer (limit 1). Format: 01:23:45:67:89:AB");
 
+  cmdSend = cli.addSingleArgCmd("send", sendCallback);
+  cmdSend.setDescription("  Send text over ESP-NOW. Usage: send <text>");
+
   cmdReset = cli.addCommand("reset", resetCallback);
   cmdReset.setDescription("  Reset all configurations to default.\r\n  WiFi Channel to 1.\r\n  UART and USB baud rate to 115200.\r\n");
 
@@ -350,21 +401,12 @@ void setup() {
 
 void loop() {
   if(Serial0.available() && espnow_send_ready){
-    uint bytes_received = Serial0.readBytes(&wifi_tx_buffer[1], 1469);
-    wifi_tx_buffer[0] = sub_channel;
-    espnow_send_ready = false;
-    esp_err_t result = esp_now_send(broadcastAddress, wifi_tx_buffer, bytes_received+1);
-      if (result == ESP_OK){
-        //Serial.printf("Sent %d byte(s)\r\n", bytes_received); //uncomment for debug
-      }
-      else{
-        Serial.println("Error sending via ESPNow");
-        espnow_send_ready = true;
-      }
+    size_t bytes_received = Serial0.readBytes(&wifi_tx_buffer[1], MAX_PAYLOAD_SIZE);
+    if (bytes_received > 0) sendPayload(bytes_received);
   }
 
   while(true) {
-    byte temp_buf[1469];
+    byte temp_buf[MAX_PAYLOAD_SIZE];
     uint temp_length;
 
     portENTER_CRITICAL(&mux);
@@ -379,7 +421,7 @@ void loop() {
 
     digitalWrite(LED_PIN, 0); //LED on
     Serial0.write(temp_buf, temp_length);
-    //Serial.printf("Received %d byte(s)\r\n", rx_ring_buffer[current_tail].length); //uncomment for debug
+    printReceivedText(temp_buf, temp_length);
 
     timerRestart(LED_timer); //reset timer to 0
     timerAlarm(LED_timer, 50000, false, 0); // trigger an interrupt at 50ms
