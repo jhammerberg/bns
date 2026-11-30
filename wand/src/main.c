@@ -18,8 +18,13 @@
 #define BNS_WAND_ID 1
 #endif
 
+#ifndef BNS_DEBUG_UART
+#define BNS_DEBUG_UART 0
+#endif
+
 _Static_assert(BNS_WAND_ID == 1 || BNS_WAND_ID == 2, "BNS_WAND_ID must be 1 or 2");
 
+#ifndef BNS_UART_TEST
 static volatile uint32_t ms_ticks;
 static shape_stroke_t stroke;
 
@@ -36,17 +41,19 @@ void SysTick_Handler(void) {
     }
 }
 
-// Debug UART output - must be disabled for BNS protocol
-// int _write(int file, char *ptr, int len) {
-//     (void)file;
-//     for (int i = 0; i < len; ++i) {
-//         if (ptr[i] == '\n') {
-//             XMC_UART_CH_Transmit(usic_0_ch_0_HW, '\r');
-//         }
-//         XMC_UART_CH_Transmit(usic_0_ch_0_HW, ptr[i]);
-//     }
-//     return len;
-// }
+#if BNS_DEBUG_UART
+// Optional text logs share the UART with the binary packets.
+int _write(int file, char *ptr, int len) {
+    (void)file;
+    for (int i = 0; i < len; ++i) {
+        if (ptr[i] == '\n') {
+            XMC_UART_CH_Transmit(usic_0_ch_0_HW, '\r');
+        }
+        XMC_UART_CH_Transmit(usic_0_ch_0_HW, ptr[i]);
+    }
+    return len;
+}
+#endif
 
 static void led(bool on) {
     XMC_GPIO_SetOutputLevel(CYBSP_USER_LED_PORT, CYBSP_USER_LED_PIN, on ? CYBSP_LED_STATE_ON : CYBSP_LED_STATE_OFF);
@@ -69,16 +76,18 @@ static bns_shape_t protocol_shape(shape_id_t shape) {
 
 static void finish_stroke(uint32_t held_ms) {
     led(false);
-    const uint32_t start = ms_ticks;
+    const uint32_t start = BNS_DEBUG_UART ? ms_ticks : 0;
     const shape_result_t result = shape_recognize(&stroke);
-    const unsigned long recognition_ms = ms_ticks - start;
-    if (result.best == SHAPE_NONE) {
-        printf("stroke %d samples -> none (held %lu ms, rejected before matching, recognition %lu ms)\n",
-               stroke.count, (unsigned long)held_ms, recognition_ms);
-    } else {
-        printf("stroke %d samples -> %s (held %lu ms, closest %s, distance %.2f, recognition %lu ms)\n",
-               stroke.count, shape_name(result.shape), (unsigned long)held_ms,
-               shape_name(result.best), result.distance, recognition_ms);
+    if (BNS_DEBUG_UART) {
+        const unsigned long recognition_ms = ms_ticks - start;
+        if (result.best == SHAPE_NONE) {
+            printf("stroke %d samples -> none (held %lu ms, rejected before matching, recognition %lu ms)\n",
+                   stroke.count, (unsigned long)held_ms, recognition_ms);
+        } else {
+            printf("stroke %d samples -> %s (held %lu ms, closest %s, distance %.2f, recognition %lu ms)\n",
+                   stroke.count, shape_name(result.shape), (unsigned long)held_ms,
+                   shape_name(result.best), result.distance, recognition_ms);
+        }
     }
 
     if (result.shape != SHAPE_NONE) {
@@ -86,7 +95,9 @@ static void finish_stroke(uint32_t held_ms) {
         if (shape != BNS_SHAPE_NONE) {
             output_send(BNS_WAND_ID, shape);
         }
-        printf("Gesture recognized: %s\n", shape_name(result.shape));
+        if (BNS_DEBUG_UART) {
+            printf("Gesture recognized: %s\n", shape_name(result.shape));
+        }
         led(true);
         XMC_Delay(400);
         led(false);
@@ -99,6 +110,7 @@ static void finish_stroke(uint32_t held_ms) {
         }
     }
 }
+#endif
 
 int main(void) {
     if (cybsp_init() != CY_RSLT_SUCCESS) {
@@ -107,6 +119,13 @@ int main(void) {
     output_init();
     SystemCoreClockUpdate();
 
+#ifdef BNS_UART_TEST
+    // Exercise the wired UART and radio path without the IMU or draw button.
+    for (;;) {
+        output_send(BNS_WAND_ID, BNS_SHAPE_TRIANGLE);
+        XMC_Delay(1000);
+    }
+#else
     // The kit's S1 reset switch pulls P2.4 low.
     const XMC_GPIO_CONFIG_t button_input = {.mode = XMC_GPIO_MODE_INPUT_PULL_UP};
     XMC_GPIO_Init(XMC_GPIO_PORT2, RESET_PIN, &button_input);
@@ -118,12 +137,18 @@ int main(void) {
     led(false);
     XMC_GPIO_SetMode(CYBSP_USER_LED_PORT, CYBSP_USER_LED_PIN, XMC_GPIO_MODE_OUTPUT_PUSH_PULL);
 
-    printf("starting up\n");
+    if (BNS_DEBUG_UART) {
+        printf("starting up\n");
+    }
     while (!imu_init(IMU_ADDRESS)) {
-        printf("failed to init imu\n");
+        if (BNS_DEBUG_UART) {
+            printf("failed to init imu\n");
+        }
         XMC_Delay(1000);
     }
-    printf("imu ready\n");
+    if (BNS_DEBUG_UART) {
+        printf("imu ready\n");
+    }
 
     bool drawing = false;
     bool previous_pressed = false;
@@ -158,4 +183,5 @@ int main(void) {
             shape_stroke_add(&stroke, now, q.w, q.x, q.y, q.z);
         }
     }
+#endif
 }
