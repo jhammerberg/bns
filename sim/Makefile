@@ -3,7 +3,7 @@
 #   make run PANELS=2     128x64 (2 chained panels)
 #   make shot SECONDS=2   run headless for 2 s, then exit (out/frame.png)
 #   make watch            like run, but rebuilds + restarts on every save
-# Output: out/frame.png (latest frame), out/uart.log (firmware printf)
+# Output: out/frame.png (latest frame), out/audio.wav, out/uart.log (firmware printf)
 
 PANELS  ?= 1
 SECONDS ?= 2
@@ -11,17 +11,17 @@ SRC_DIR := ../base/src
 
 # all firmware sources except the XMC-only ones: main.c is pulled in via
 # firmware_main.c, hub75.c/hub75_dma.c and timer.c are replaced by hub75_sim.c, input.c
-# by input_sim.c (keyboard)
+# by input_sim.c (keyboard), audio_out.c by audio_sim.c
 FW_SRCS := $(filter-out $(SRC_DIR)/main.c $(SRC_DIR)/display/hub75.c $(SRC_DIR)/display/hub75_dma.c \
-             $(SRC_DIR)/timer.c $(SRC_DIR)/input.c, \
+             $(SRC_DIR)/timer.c $(SRC_DIR)/input.c $(SRC_DIR)/audio/audio_out.c, \
              $(wildcard $(SRC_DIR)/*.c $(SRC_DIR)/*/*.c))
-SIM_SRCS := sim.c hub75_sim.c input_sim.c render.c firmware_main.c
+SIM_SRCS := sim.c hub75_sim.c audio_sim.c input_sim.c render.c firmware_main.c
 HEADERS  := $(wildcard *.h stubs/*.h $(SRC_DIR)/*.h $(SRC_DIR)/*/*.h ../common/*.h)
 
 CC     ?= cc
 CFLAGS ?= -std=gnu11 -O1 -g -Wall
 CFLAGS += -pthread -DHUB75_PANELS=$(PANELS) -DGAME_COUNTDOWN=0 -include stubs/sim_firmware.h \
-          -Istubs -I. -I$(SRC_DIR) -I$(SRC_DIR)/anim -I$(SRC_DIR)/assets -I$(SRC_DIR)/display -I$(SRC_DIR)/game -I../common
+          -Istubs -I. -I$(SRC_DIR) -I$(SRC_DIR)/anim -I$(SRC_DIR)/audio -I$(SRC_DIR)/assets -I$(SRC_DIR)/display -I$(SRC_DIR)/game -I../common
 
 BIN := build/bns-sim-$(PANELS)p
 
@@ -38,10 +38,15 @@ $(BIN): $(SIM_SRCS) $(FW_SRCS) $(HEADERS)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ $(SIM_SRCS) $(FW_SRCS)
 
-# laptop tests: display encoder, animation timing
-test: build/test_encode build/test_anim
+# laptop tests: display encoder, animation timing, audio mixer
+test: build/test_encode build/test_anim build/test_mixer
 	@./build/test_encode
 	@./build/test_anim
+	@./build/test_mixer
+
+build/test_mixer: test_mixer.c $(SRC_DIR)/audio/mixer.c $(SRC_DIR)/audio/mixer.h
+	@mkdir -p build
+	$(CC) -std=c11 -O1 -g -Wall -Wextra -fsanitize=address,undefined -I$(SRC_DIR)/audio -o $@ test_mixer.c $(SRC_DIR)/audio/mixer.c
 
 build/test_anim: test_anim.c $(SRC_DIR)/anim/anim.c $(SRC_DIR)/anim/anim.h
 	@mkdir -p build

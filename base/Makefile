@@ -121,7 +121,7 @@ CXXFLAGS=
 ASFLAGS=
 
 # Additional / custom linker flags.
-LDFLAGS= -u _printf_float
+LDFLAGS= -u _printf_float -Wl,--defsym=stack_size=8192
 
 # Additional / custom libraries to link in to the application.
 LDLIBS=

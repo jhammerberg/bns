@@ -1,12 +1,15 @@
 // BNS base station: XMC4700 driving two chained HUB75 panels, with wand
 // shapes arriving from the receiver XIAO over UART.
 //
-// The display refreshes itself from a timer interrupt (display/hub75.c); this
-// loop only runs the game: read input, update, draw, present, once per frame.
+// The display (display/hub75.c) and audio (audio/audio_out.c) run from
+// interrupts; this loop only runs the game: read input, update, play sounds,
+// draw, present, once per frame.
 
 #include <stdio.h>
+#include "audio_out.h"
 #include "cybsp.h"
 #include "game.h"
+#include "game_audio.h"
 #include "hub75.h"
 #include "input.h"
 #include "stats.h"
@@ -37,6 +40,7 @@ int main(void) {
         for (;;) {
         } // initialization errors leave OE high (blank)
     }
+    audio_out_init(); // PCM5102 DAC, plays from interrupts
     printf("bns base up\n");
 
     static game_t game;
@@ -51,6 +55,7 @@ int main(void) {
             game_cast(&game, pkt.wand_id, (bns_shape_t)pkt.shape, now);
         }
         game_tick(&game, now);
+        game_audio_play(game_take_events(&game));
         game_draw(&game, now);
 
         stats_game_time(micros() - start_us);

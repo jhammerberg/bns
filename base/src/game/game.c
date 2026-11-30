@@ -3,6 +3,16 @@
 #include "hud.h"
 #include "scene.h"
 
+static void report(game_t *game, game_event_t event) {
+    game->events |= 1UL << event;
+}
+
+uint32_t game_take_events(game_t *game) {
+    const uint32_t events = game->events;
+    game->events = 0;
+    return events;
+}
+
 static void reset_player(struct Player *p, uint32_t now_ms) {
     *p = (struct Player){
         .health = MAX_HEALTH,
@@ -25,18 +35,24 @@ uint32_t effect_total_ms(const effect_t *effect) {
 
 static void land(game_t *game, effect_t *effect, uint32_t now_ms) {
     struct Player *target = &game->players[1 - effect->caster];
+    const int before = target->health;
     receiveSpell(target, *effect->spell);
+    report(game, target->health == before            ? GAME_EVENT_BLOCKED
+                 : effect->kind == EFFECT_LIGHTNING ? GAME_EVENT_LIGHTNING_HIT
+                                                    : GAME_EVENT_FIREBALL_HIT);
     target->hitMs = now_ms;
     effect->landed = true;
 }
 
 static void launch(game_t *game, uint8_t caster, const struct Spell *spell, uint32_t now_ms) {
+    const effect_kind_t kind = spell->shape == BNS_SHAPE_ZIGZAG ? EFFECT_LIGHTNING : EFFECT_FIREBALL;
+    report(game, kind == EFFECT_LIGHTNING ? GAME_EVENT_LIGHTNING_CAST : GAME_EVENT_FIREBALL_CAST);
     for (int i = 0; i < MAX_EFFECTS; ++i) {
         effect_t *e = &game->effects[i];
         if (!e->active) {
             *e = (effect_t){
                 .active = true,
-                .kind = spell->shape == BNS_SHAPE_ZIGZAG ? EFFECT_LIGHTNING : EFFECT_FIREBALL,
+                .kind = kind,
                 .caster = caster,
                 .start_ms = now_ms,
                 .spell = spell,
@@ -45,7 +61,7 @@ static void launch(game_t *game, uint8_t caster, const struct Spell *spell, uint
         }
     }
     // no free slot (only with silly spam): resolve at once
-    effect_t instant = {.caster = caster, .spell = spell};
+    effect_t instant = {.kind = kind, .caster = caster, .spell = spell};
     land(game, &instant, now_ms);
 }
 
@@ -61,6 +77,7 @@ void game_init(game_t *game, uint32_t now_ms) {
     for (int i = 0; i < MAX_EFFECTS; ++i) {
         game->effects[i].active = false;
     }
+    game->count_ticks = 0;
     enter(game, GAME_COUNTDOWN ? PHASE_COUNTDOWN : PHASE_PLAYING, now_ms);
 }
 
@@ -74,9 +91,13 @@ void game_cast(game_t *game, uint8_t wand_id, bns_shape_t shape, uint32_t now_ms
     case PHASE_PLAYING: {
         const uint8_t caster = (uint8_t)(wand_id - 1);
         const struct Spell *spell;
-        if (castShape(&game->players[caster], shape, now_ms, &spell) == CAST_OK &&
-            spell->type == ATTACK) {
+        const cast_result_t result = castShape(&game->players[caster], shape, now_ms, &spell);
+        if (result != CAST_OK) {
+            report(game, GAME_EVENT_FIZZLE);
+        } else if (spell->type == ATTACK) {
             launch(game, caster, spell, now_ms);
+        } else {
+            report(game, spell->type == SHIELD ? GAME_EVENT_SHIELD_UP : GAME_EVENT_HEAL);
         }
         break;
     }
@@ -100,6 +121,10 @@ void game_tick(game_t *game, uint32_t now_ms) {
     case PHASE_COUNTDOWN:
         if (now_ms - game->phase_start_ms >= COUNTDOWN_MS) {
             enter(game, PHASE_PLAYING, now_ms);
+            report(game, GAME_EVENT_ROUND_START);
+        } else if ((now_ms - game->phase_start_ms) / 1000U >= game->count_ticks) {
+            game->count_ticks++;
+            report(game, GAME_EVENT_COUNT_TICK);
         }
         break;
     case PHASE_PLAYING:
@@ -125,6 +150,7 @@ void game_tick(game_t *game, uint32_t now_ms) {
         player_track_health(&game->players[1], now_ms);
         if (game->players[0].health <= 0 || game->players[1].health <= 0) {
             enter(game, PHASE_OVER, now_ms);
+            report(game, GAME_EVENT_GAME_OVER);
         }
         break;
     case PHASE_OVER:

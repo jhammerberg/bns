@@ -11,8 +11,9 @@ XMC4700 base driving two HUB75 panels.
   common/     protocol.h, shared by base and esp
   sim/        virtual 64x64 / 128x64 panels running the real base firmware
   art/        .sprite sources (animations), compiled by tools/gen_sprites.py
+  sounds/     sound effects (WAV), compiled by tools/gen_sounds.py
   tools/      asset generators
-  docs/       wiring diagram, bug log, display/animation notes
+  docs/       wiring diagram, bug log, display/animation/audio notes
   reference/  datasheets
 
 Build:
@@ -20,6 +21,7 @@ Build:
 - sim:  just watch [2]   live in terminal, rebuilds on save; sim/out/frame.png
         make shot SECONDS=2               headless run, then exit
 - art:  just sprites   regenerate base/src/assets/anim_assets.{c,h} (watch does it too)
+- sounds: just sounds  regenerate sound_assets.{c,h}; just synth re-makes the WAVs
 - test: just test
 
 - base: cd base && make getlibs && make build   (make program to flash)

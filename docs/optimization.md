@@ -11,7 +11,7 @@ fps 119, display 11% CPU, game 2.0 ms of each 8.4 ms frame, 4096 colors.
 - Window Watchdog (WDT, RM ch. 9): kick once per game loop; a hang resets the
   board in ~100 ms. Use the pre-warning interrupt to print where it hung.
 - HardFault handler: print the faulting PC over debug serial, then reset.
-- Stack is 2 KB (build map). printf + game get close; raise to 8 KB.
+- Stack: done, 8 KB (base/Makefile).
 
 ## 2. Packet CRC with the FCE (reliability)
 - Flexible CRC Engine does CRC-8 (SAE J1850), CRC-16 (CCITT), CRC-32 in hardware.
@@ -30,7 +30,7 @@ fps 119, display 11% CPU, game 2.0 ms of each 8.4 ms frame, 4096 colors.
 
 ## Not worth it
 - Hard-float ABI: build uses `-mfloat-abi=softfp` with the FPU; game is integer math.
-- EBU, USB, CAN, Ethernet, EtherCAT, ADC/DAC, POSIF: no use in this project
+- EBU, USB, CAN, Ethernet, EtherCAT, ADC, on-chip DAC (its FIFO is broken, errata DAC_CM.003), POSIF: no use in this project
   (CCU8 maybe: hardware OE timing, see display-dma.md).
 
 ## Done

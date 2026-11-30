@@ -11,7 +11,7 @@ Sources: ti.com/lit/ds/symlink/pcm5102a.pdf,
 learn.adafruit.com/adafruit-pcm510x-i2s-dac,
 github.com/adafruit/Adafruit-PCM510x-I2S-DAC-PCB (fetched 2026-11-30)
 
-Proposed wiring (not yet tested on hardware), USIC1 channel 1
+Wiring, USIC1 channel 1
 (all on X1, see docs/base-wiring.html):
 
     DAC    XMC    header
@@ -30,6 +30,5 @@ low and MU high (= I2S, PLL from BCK, unmuted).
   (datasheet table 11). Store samples at 22.05 kHz, output at 44.1 kHz.
 - BCK from fPERIPH 144 MHz: / (2 * 51) = 1.41176 MHz -> 44.118 kHz at 32 fs.
 - MU pin high = playing, low = muted. The schematic's text note says the reverse.
-- DMA: GPDMA0 line 0 is the display's. USIC1.SR0 can use line 1.
 - The receiver UART is U1C0 and shares USIC1's 64-word FIFO: it uses words 0-31,
-  so the audio TX FIFO must start at 32.
+  so the audio TX FIFO starts at 32. Driver: docs/audio.md.

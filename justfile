@@ -50,6 +50,15 @@ flash target="xmc" port="":
 sprites:
     python3 tools/gen_sprites.py
 
-# Laptop tests: display encoder, animation timing
+# Regenerate base/src/assets/sound_assets.c from sounds/*.wav
+sounds:
+    python3 tools/gen_sounds.py
+
+# Re-synthesize the original sound effects (overwrites sounds/*.wav)
+synth:
+    python3 tools/synth_sounds.py
+    python3 tools/gen_sounds.py
+
+# Laptop tests: display encoder, animation timing, audio mixer
 test:
     make -C sim test

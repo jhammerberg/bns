@@ -49,12 +49,31 @@ typedef struct {
     const struct Spell *spell;
 } effect_t;
 
+// Things that happened, for sound (audio/game_audio.c). The game only reports
+// them; it doesn't know what they trigger.
+typedef enum {
+    GAME_EVENT_FIREBALL_CAST,
+    GAME_EVENT_FIREBALL_HIT,
+    GAME_EVENT_LIGHTNING_CAST,
+    GAME_EVENT_LIGHTNING_HIT,
+    GAME_EVENT_SHIELD_UP,
+    GAME_EVENT_BLOCKED, // a shield took the whole hit
+    GAME_EVENT_HEAL,
+    GAME_EVENT_FIZZLE,
+    GAME_EVENT_COUNT_TICK,
+    GAME_EVENT_ROUND_START,
+    GAME_EVENT_GAME_OVER,
+    GAME_EVENT_COUNT,
+} game_event_t;
+
 typedef struct {
     game_phase_t phase;
     uint32_t phase_start_ms;
     uint32_t last_regen_ms;
     struct Player players[2]; // [0] = wand 1 = panel 0, [1] = wand 2 = panel 1
     effect_t effects[MAX_EFFECTS];
+    uint32_t events;      // bit per game_event_t since the last game_take_events()
+    uint32_t count_ticks; // countdown seconds already reported
 } game_t;
 
 // impact and end time of an effect, relative to its start
@@ -70,6 +89,9 @@ void game_cast(game_t *game, uint8_t wand_id, bns_shape_t shape, uint32_t now_ms
 
 // advance timers: countdown, mana regeneration, end of game
 void game_tick(game_t *game, uint32_t now_ms);
+
+// the events since the last call (bit per game_event_t), cleared
+uint32_t game_take_events(game_t *game);
 
 // draw every panel's view into the back buffer (then call hub75_present)
 void game_draw(const game_t *game, uint32_t now_ms);
