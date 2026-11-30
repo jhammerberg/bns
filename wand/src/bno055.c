@@ -119,6 +119,24 @@ static imu_vec3_t read_vec3(const uint8_t *bytes, float scale) {
     };
 }
 
+static imu_quat_t read_quaternion(const uint8_t *bytes) {
+    return (imu_quat_t){
+        read_i16(bytes) / 16384.0f,
+        read_i16(bytes + 2) / 16384.0f,
+        read_i16(bytes + 4) / 16384.0f,
+        read_i16(bytes + 6) / 16384.0f
+    };
+}
+
+bool imu_read_quaternion(imu_quat_t *quaternion) {
+    uint8_t data[8];
+    if (!read_registers(QUATERNION, data, sizeof(data))) {
+        return false;
+    }
+    *quaternion = read_quaternion(data);
+    return true;
+}
+
 bool imu_read(imu_sample_t *sample) {
     uint8_t data[TEMPERATURE - ACCEL + 1];
     if (!read_registers(ACCEL, data, sizeof(data))) {
@@ -126,7 +144,6 @@ bool imu_read(imu_sample_t *sample) {
     }
 
     const uint8_t *euler = data + (EULER - ACCEL);
-    const uint8_t *quat = data + (QUATERNION - ACCEL);
     *sample = (imu_sample_t){
         .accel = read_vec3(data, 0.01f),
         .mag = read_vec3(data + (MAG - ACCEL), 1.0f / 16.0f),
@@ -134,12 +151,7 @@ bool imu_read(imu_sample_t *sample) {
         .heading = read_i16(euler) / 16.0f,
         .roll = read_i16(euler + 2) / 16.0f,
         .pitch = read_i16(euler + 4) / 16.0f,
-        .quaternion = {
-            read_i16(quat) / 16384.0f,
-            read_i16(quat + 2) / 16384.0f,
-            read_i16(quat + 4) / 16384.0f,
-            read_i16(quat + 6) / 16384.0f
-        },
+        .quaternion = read_quaternion(data + (QUATERNION - ACCEL)),
         .linear_accel = read_vec3(data + (LINEAR_ACCEL - ACCEL), 0.01f),
         .gravity = read_vec3(data + (GRAVITY - ACCEL), 0.01f),
         .temperature = (int8_t)data[TEMPERATURE - ACCEL]

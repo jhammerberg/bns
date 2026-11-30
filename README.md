@@ -45,7 +45,7 @@ Details...
 
 ### Arduino-CLI
 1. Must have curl and shell installed (for Windows) use Git for Windows and [Git Bash](https://gitforwindows.org/)
-2. Install the Arduino CLI:
+2. Install the [Arduino CLI](https://docs.arduino.cc/arduino-cli/installation/):
 ```bash
 mkdir -p ~/local/bin && curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR=~/local/bin sh
 ```

@@ -25,5 +25,6 @@ typedef struct {
 
 bool imu_init(uint8_t address);
 bool imu_read(imu_sample_t *sample);
+bool imu_read_quaternion(imu_quat_t *quaternion);
 
 #endif
