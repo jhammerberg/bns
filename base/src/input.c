@@ -1,7 +1,7 @@
 // Shapes from the receiver XIAO (esp/receiver) over UART.
 //
-// Wiring (docs/base-wiring.html): XIAO D6 (TX) -> Arduino D0 = P2.15
-// (U1C0.DX0C), Arduino D1 = P2.14 (U1C0.DOUT0) -> XIAO D7, common GND.
+// Wiring (docs/base-wiring.html): XIAO D6 (TX) -> X1.6 = P0.4 (U1C0.DX0A),
+// X1.3 = P0.5 (U1C0.DOUT0) -> XIAO D7, power and GND from X1.38 / X1.40.
 // Each shape arrives as BNS_UART_SYNC followed by one bns_packet_t.
 // A 32-byte hardware FIFO holds bytes between polls (one poll per frame).
 
@@ -11,10 +11,10 @@
 #include "xmc_uart.h"
 
 #define UART_CH      XMC_UART1_CH0
-#define UART_RX_PORT XMC_GPIO_PORT2
-#define UART_RX_PIN  15
-#define UART_TX_PORT XMC_GPIO_PORT2
-#define UART_TX_PIN  14
+#define UART_RX_PORT XMC_GPIO_PORT0
+#define UART_RX_PIN  4
+#define UART_TX_PORT XMC_GPIO_PORT0
+#define UART_TX_PIN  5
 
 void input_init(void) {
     const XMC_UART_CH_CONFIG_t config = {
@@ -26,14 +26,14 @@ void input_init(void) {
         .parity_mode = XMC_USIC_CH_PARITY_MODE_NONE,
     };
     XMC_UART_CH_Init(UART_CH, &config);
-    XMC_UART_CH_SetInputSource(UART_CH, XMC_UART_CH_INPUT_RXD, USIC1_C0_DX0_P2_15);
+    XMC_UART_CH_SetInputSource(UART_CH, XMC_UART_CH_INPUT_RXD, USIC1_C0_DX0_P0_4);
     XMC_USIC_CH_RXFIFO_Configure(UART_CH, 0, XMC_USIC_CH_FIFO_SIZE_32WORDS, 1);
     XMC_UART_CH_Start(UART_CH);
 
     const XMC_GPIO_CONFIG_t rx = {.mode = XMC_GPIO_MODE_INPUT_PULL_UP};
     XMC_GPIO_Init(UART_RX_PORT, UART_RX_PIN, &rx);
     const XMC_GPIO_CONFIG_t tx = {
-        .mode = XMC_GPIO_MODE_OUTPUT_PUSH_PULL_ALT2,
+        .mode = XMC_GPIO_MODE_OUTPUT_PUSH_PULL | P0_5_AF_U1C0_DOUT0,
         .output_level = XMC_GPIO_OUTPUT_LEVEL_HIGH,
     };
     XMC_GPIO_Init(UART_TX_PORT, UART_TX_PIN, &tx);

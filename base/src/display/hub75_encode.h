@@ -7,7 +7,7 @@
 //   [2x]   RGB bits of plane p (R1 G1 B1 R2 G2 B2 on P5.0-5) with CLK low
 //   [2x+1] CLK high (the panel samples on this rising edge)
 // OMR: the low 16 bits set pins, the high 16 clear them; only the pins named
-// change, so LAT, OE and the kit's LEDs on P5 are untouched.
+// change, so LAT and the kit's LEDs on P5 are untouched.
 
 #ifndef HUB75_ENCODE_H
 #define HUB75_ENCODE_H
@@ -23,7 +23,6 @@
 #define HUB75_RGB_MASK   UINT32_C(0x003f) // P5.0-5: R1 G1 B1 R2 G2 B2
 #define HUB75_CLOCK_MASK (UINT32_C(1) << 6)
 #define HUB75_LATCH_MASK (UINT32_C(1) << 7)
-#define HUB75_OE_MASK    (UINT32_C(1) << 10)
 
 typedef uint32_t hub75_row_planes_t[HUB75_PLANES][HUB75_ROW_WORDS];
 

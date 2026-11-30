@@ -28,9 +28,13 @@
 #include "xmc_gpio.h"
 #include "xmc_scu.h"
 
-// CLK = P5.6, LAT = P5.7, OE = P5.10, RGB on P5.0-5, row address A..E = P0.0-4
+// All on header X2: RGB on P5.0-5, CLK = P5.6, LAT = P5.7,
+// row address A..E = P6.0-4, OE = P6.5
 #define RGB_PORT     XMC_GPIO_PORT5
-#define ADDR_PORT    XMC_GPIO_PORT0
+#define ADDR_PORT    XMC_GPIO_PORT6
+#define OE_PORT      XMC_GPIO_PORT6
+#define OE_PIN       5U
+#define OE_MASK      (UINT32_C(1) << OE_PIN)
 #define ADDRESS_MASK UINT32_C(0x001f)
 
 // Timing
@@ -42,7 +46,7 @@
 #endif
 
 // Pin edge speed. Strong/sharp is what works on the current wiring: soft
-// edges made the rows with address bit D (P0.3, an A2 pad) go missing
+// edges made the rows with address bit D (then P0.3, an A2 pad) go missing
 // (docs/bug-log.md). The same setting means different things per pad class
 // (RM Table 26-6): on A1+ pads "sharp" is already strong-soft.
 #ifndef HUB75_PIN_STRENGTH
@@ -106,7 +110,7 @@ static void show_next(void) {
     __NOP(); __NOP(); __NOP(); __NOP();
     RGB_PORT->OMR = HUB75_LATCH_MASK << 16;
     if (!blanked) {
-        RGB_PORT->OMR = HUB75_OE_MASK << 16; // OE low: lit
+        OE_PORT->OMR = OE_MASK << 16; // OE low: lit
     }
     XMC_CCU4_SLICE_ClearTimer(on_timer[plane]);
     XMC_CCU4_SLICE_StartTimer(on_timer[plane]);
@@ -141,7 +145,7 @@ void GPDMA0_0_IRQHandler(void) {
 // a plane's on-time ran out
 void CCU40_0_IRQHandler(void) {
     const uint32_t start = DWT->CYCCNT;
-    RGB_PORT->OMR = HUB75_OE_MASK; // OE high: dark
+    OE_PORT->OMR = OE_MASK; // OE high: dark
     for (uint32_t p = 0; p < HUB75_PLANES; ++p) {
         XMC_CCU4_SLICE_ClearEvent(on_timer[p], XMC_CCU4_SLICE_IRQ_ID_PERIOD_MATCH);
     }
@@ -206,10 +210,11 @@ hub75_status_t hub75_init(uint32_t cpu_hz) {
     initialized = false;
 
     // set OE high first so the panel stays off during setup
-    init_output(RGB_PORT, 10, XMC_GPIO_OUTPUT_LEVEL_HIGH);
+    init_output(OE_PORT, OE_PIN, XMC_GPIO_OUTPUT_LEVEL_HIGH);
     for (uint8_t pin = 0; pin <= 7; ++pin) {
         init_output(RGB_PORT, pin, XMC_GPIO_OUTPUT_LEVEL_LOW);
     }
+    // (the BSP sets P6.2 up as I2C; this takes the pin back)
     for (uint8_t pin = 0; pin < 5; ++pin) {
         init_output(ADDR_PORT, pin, XMC_GPIO_OUTPUT_LEVEL_LOW);
     }
@@ -273,7 +278,7 @@ void hub75_present(void) {
 void hub75_blank(bool blank) {
     blanked = blank;
     if (blank) {
-        RGB_PORT->OMR = HUB75_OE_MASK;
+        OE_PORT->OMR = OE_MASK;
     }
 }
 

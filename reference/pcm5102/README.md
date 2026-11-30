@@ -11,14 +11,15 @@ Sources: ti.com/lit/ds/symlink/pcm5102a.pdf,
 learn.adafruit.com/adafruit-pcm510x-i2s-dac,
 github.com/adafruit/Adafruit-PCM510x-I2S-DAC-PCB (fetched 2026-11-30)
 
-Proposed wiring (not yet tested on hardware), USIC0 channel 1:
+Proposed wiring (not yet tested on hardware), USIC1 channel 1
+(all on X1, see docs/base-wiring.html):
 
     DAC    XMC    header
-    BCK    P6.2   X2-14   U0C1.SCLKOUT
-    WSEL   P6.1   X2-13   U0C1.SELO0
-    DIN    P6.4   X2-16   U0C1.DOUT0
-    VIN    3.3 V or 5 V
-    GND    GND
+    BCK    P0.10  X1-9    U1C1.SCLKOUT
+    WSEL   P0.2   X1-8    U1C1.SELO1
+    DIN    P0.1   X1-7    U1C1.DOUT0
+    VIN    VDD5   X1-35   (~4.7 V; board regulates. not VDD3.3)
+    GND    GND    X1-37
 
 Leave MCK, MU, FM, FIL, DE open: the board's 10k resistors set MCK/FM/FIL/DE
 low and MU high (= I2S, PLL from BCK, unmuted).
@@ -29,6 +30,6 @@ low and MU high (= I2S, PLL from BCK, unmuted).
   (datasheet table 11). Store samples at 22.05 kHz, output at 44.1 kHz.
 - BCK from fPERIPH 144 MHz: / (2 * 51) = 1.41176 MHz -> 44.118 kHz at 32 fs.
 - MU pin high = playing, low = muted. The schematic's text note says the reverse.
-- The BSP starts an unused I2C master on U0C1 (SDA P3.13, SCL P6.2); remove it
-  from design.modus or stop it before starting I2S.
-- DMA: GPDMA0 line 0 is the display's. USIC0.SR0 can use line 1.
+- DMA: GPDMA0 line 0 is the display's. USIC1.SR0 can use line 1.
+- The receiver UART is U1C0 and shares USIC1's 64-word FIFO: it uses words 0-31,
+  so the audio TX FIFO must start at 32.

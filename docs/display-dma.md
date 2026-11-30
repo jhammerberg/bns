@@ -30,7 +30,8 @@ The debugger turns off the cycle counter when it disconnects: press RESET
 before trusting the stats line again.
 
 ## Next, if needed
-- OE in hardware: P5.10 is also CCU80.OUT10, so a CCU8 one-shot could drive
+- OE in hardware (needs a timer output pin; OE was on P5.10 = CCU80.OUT10 and
+  is now on P6.5, so it would have to move): a CCU8 one-shot could drive
   the LED on-time exactly and drop the LEDs-off interrupt.
 - Skip encoding unchanged rows (needs a per-row cache, ~128 KB).
 - More planes + a gamma table for smoother dark tones.
