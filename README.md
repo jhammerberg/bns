@@ -44,24 +44,12 @@ uv tool install rust-just
 Details...
 
 ### Arduino-CLI
-1. Must have curl and shell installed (for Windows) use Git for Windows and [Git Bash](https://gitforwindows.org/)
-2. Install the [Arduino CLI](https://docs.arduino.cc/arduino-cli/installation/):
-```bash
-mkdir -p ~/local/bin && curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR=~/local/bin sh
-```
-3. If you use bash:
-```bash
-echo 'export PATH="~/local/bin:$PATH"' >> ~/.bashrc
-```
-4. If you use fish:
-```bash
-fish_add_path -U ~/local/bin
-```
-5. Confirm it works with:
+1. Easiest way to install is from their releases page: [arduino-cli](https://github.com/arduino/arduino-cli/releases)
+2. Confirm it works with:
 ```bash
 arduino-cli version
 ```
-6. Run the just recipe to install the required libraries.
+3. Run the just recipe to install the required libraries.
 ```bash
 just esp setup
 ```
