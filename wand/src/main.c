@@ -3,6 +3,7 @@
 #include "xmc_common.h"
 #include "xmc_gpio.h"
 #include "bno055.h"
+#include "output.h"
 #include "shape.h"
 #include <stdio.h>
 
@@ -13,6 +14,12 @@
 #define SAMPLE_PERIOD_MS 10
 #define IMU_ADDRESS 0x29
 
+#ifndef BNS_WAND_ID
+#define BNS_WAND_ID 1
+#endif
+
+_Static_assert(BNS_WAND_ID == 1 || BNS_WAND_ID == 2, "BNS_WAND_ID must be 1 or 2");
+
 static volatile uint32_t ms_ticks;
 static shape_stroke_t stroke;
 
@@ -21,7 +28,7 @@ void SysTick_Handler(void) {
     static uint32_t reset_pressed_ms;
 
     ++ms_ticks;
-    if (XMC_GPIO_GetInput(XMC_GPIO_PORT2, RESET_PIN) != 0U) {
+    if (XMC_GPIO_GetInput(XMC_GPIO_PORT2, RESET_PIN) != 0) {
         reset_armed = true;
         reset_pressed_ms = 0;
     } else if (reset_armed && ++reset_pressed_ms >= RESET_DEBOUNCE_MS) {
@@ -29,7 +36,8 @@ void SysTick_Handler(void) {
     }
 }
 
-// Debug UART output.
+// Debug UART output - must be disabled for BNS protocol
+/*
 int _write(int file, char *ptr, int len) {
     (void)file;
     for (int i = 0; i < len; ++i) {
@@ -40,10 +48,25 @@ int _write(int file, char *ptr, int len) {
     }
     return len;
 }
+*/
 
 static void led(bool on) {
-    XMC_GPIO_SetOutputLevel(CYBSP_USER_LED_PORT, CYBSP_USER_LED_PIN,
-                            on ? CYBSP_LED_STATE_ON : CYBSP_LED_STATE_OFF);
+    XMC_GPIO_SetOutputLevel(CYBSP_USER_LED_PORT, CYBSP_USER_LED_PIN, on ? CYBSP_LED_STATE_ON : CYBSP_LED_STATE_OFF);
+}
+
+static bns_shape_t protocol_shape(shape_id_t shape) {
+    switch (shape) {
+    case SHAPE_TRIANGLE:
+        return BNS_SHAPE_TRIANGLE;
+    case SHAPE_ZIGZAG:
+        return BNS_SHAPE_ZIGZAG;
+    case SHAPE_CIRCLE:
+        return BNS_SHAPE_CIRCLE;
+    case SHAPE_V:
+        return BNS_SHAPE_V;
+    default:
+        return BNS_SHAPE_NONE;
+    }
 }
 
 static void finish_stroke(uint32_t held_ms) {
@@ -61,6 +84,10 @@ static void finish_stroke(uint32_t held_ms) {
     }
 
     if (result.shape != SHAPE_NONE) {
+        const bns_shape_t shape = protocol_shape(result.shape);
+        if (shape != BNS_SHAPE_NONE) {
+            output_send(BNS_WAND_ID, shape);
+        }
         printf("Gesture recognized: %s\n", shape_name(result.shape));
         led(true);
         XMC_Delay(400);
@@ -79,6 +106,7 @@ int main(void) {
     if (cybsp_init() != CY_RSLT_SUCCESS) {
         for (;;) { }
     }
+    output_init();
     SystemCoreClockUpdate();
 
     // The kit's S1 reset switch pulls P2.4 low.
