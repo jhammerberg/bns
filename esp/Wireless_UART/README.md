@@ -22,6 +22,8 @@ Set the USB serial monitor to send a newline, then enter `send Hello from wand 1
 
 The receiving board prints `RX: Hello from wand 1` on its USB console and also outputs the original bytes on D6/TX. The console echoes each packet containing only printable ASCII, tabs, or line endings, including text that arrived from another board's physical UART.
 
+Run `stat` on both boards if the receiver shows no text. Check that both channel values match and that the sender's peer is either the receiver's MAC address or `FF:FF:FF:FF:FF:FF` for broadcast. The receiver's packet counters show whether it accepted a packet or discarded it due to a sub-channel mismatch. The sender reports the ESP-NOW send result. A successful unicast send confirms a radio acknowledgment. Broadcast sends have no receiver acknowledgment.
+
 #### WiFi Channel
 This is the wifi channel that will be used to send and receive the ESPNow data packets. All devices need to be on the same channel in order to talk to each other. You might want to change this channel from the default (1) if that channel is congested. Possible channels are 1 - 11. Some channels overlap with the exception of channel 1, 6, and 11. You can change the channel by using the "channel" command followed by the channel number. 
 #### Sub Channel

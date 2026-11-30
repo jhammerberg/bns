@@ -14,8 +14,9 @@
 #include "WiFi.h"
 #include <Preferences.h>
 #include <SimpleCLI.h>
+#include <atomic>
 
-#define version 1.02
+#define version 1.03
 
 #define LED_PIN 15
 
@@ -25,7 +26,8 @@ constexpr size_t MAX_PAYLOAD_SIZE = ESP_NOW_MAX_DATA_LEN_V2 - 1;
 hw_timer_t *LED_timer = NULL;
 bool led_on = false;
 
-volatile bool espnow_send_ready = true;
+enum class SendState : uint8_t { Ready, UartPending, TextPending, TextSent, TextFailed };
+std::atomic<SendState> send_state{SendState::Ready};
 
 // Create CLI Object
 SimpleCLI cli;
@@ -54,6 +56,8 @@ byte wifi_tx_buffer[MAX_PAYLOAD_SIZE + 1];
 
 //mux for buffer writes and reads
 portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
+uint32_t rx_accepted = 0;
+uint32_t rx_wrong_subchannel = 0;
 
 //NV stored values
 uint debug_baud;
@@ -68,8 +72,13 @@ uint8_t broadcastAddress[] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 Preferences nvmem;
 
 void OnDataRecv(const esp_now_recv_info *recv_info, const uint8_t *data, int len){
-  if (len <= 1 || len > ESP_NOW_MAX_DATA_LEN_V2 || data[0] != sub_channel) return;
+  if (len <= 1 || len > ESP_NOW_MAX_DATA_LEN_V2) return;
   portENTER_CRITICAL(&mux);
+  if (data[0] != sub_channel) {
+    ++rx_wrong_subchannel;
+    portEXIT_CRITICAL(&mux);
+    return;
+  }
   if(((head+1)%RING_BUF_SIZE) == tail){
     portEXIT_CRITICAL(&mux);
     Serial.println("ESPNow packet received but UART busy. Packet dropped(increase ring buffer size).");
@@ -78,28 +87,30 @@ void OnDataRecv(const esp_now_recv_info *recv_info, const uint8_t *data, int len
   memcpy(rx_ring_buffer[head].buffer, data+1, len-1);
   rx_ring_buffer[head].length = len-1;
   head = (head + 1) % RING_BUF_SIZE;
+  ++rx_accepted;
   portEXIT_CRITICAL(&mux);
 }
 
 void OnDataSent(const wifi_tx_info_t *tx_info, esp_now_send_status_t status) {
-    espnow_send_ready = true;
+  if (send_state.load() == SendState::TextPending) {
+    send_state.store(status == ESP_NOW_SEND_SUCCESS ? SendState::TextSent : SendState::TextFailed);
+  } else {
+    send_state.store(SendState::Ready);
+  }
 }
 
 // Both UART and CLI sends use the same peer and sub-channel header.
-bool sendPayload(size_t length) {
+void sendPayload(size_t length, SendState pending) {
   wifi_tx_buffer[0] = sub_channel;
-  espnow_send_ready = false;
-  if (esp_now_send(broadcastAddress, wifi_tx_buffer, length + 1) == ESP_OK) {
-    return true;
+  send_state.store(pending);
+  esp_err_t result = esp_now_send(broadcastAddress, wifi_tx_buffer, length + 1);
+  if (result != ESP_OK) {
+    send_state.store(SendState::Ready);
+    Serial.printf("ESP-NOW could not start send: %s\r\n", esp_err_to_name(result));
   }
-  espnow_send_ready = true;
-  Serial.println("Error sending via ESPNow");
-  return false;
 }
 
 void printReceivedText(const byte *data, size_t length) {
-  if (!Serial) return;
-
   // The wire format has no text flag. Only echo printable ASCII and line whitespace.
   for (size_t i = 0; i < length; ++i) {
     byte c = data[i];
@@ -142,6 +153,11 @@ void helpCallback(cmd* c) {
 
 //stat
 void statusCallback(cmd* c) {
+  portENTER_CRITICAL(&mux);
+  uint32_t accepted = rx_accepted;
+  uint32_t wrong_subchannel = rx_wrong_subchannel;
+  portEXIT_CRITICAL(&mux);
+
   Serial.println("Status:");
   Serial.printf("  Version: %.2f\r\n", version);
   Serial.printf("  Wifi Channel: %d\r\n", wifi_channel);
@@ -152,6 +168,8 @@ void statusCallback(cmd* c) {
     broadcastAddress[3], broadcastAddress[4], broadcastAddress[5]);
   Serial.printf("  UART Baud Rate: %d\r\n", uart_baud);
   Serial.printf("  Terminal/USB Baud Rate: %d\r\n", debug_baud);
+  Serial.printf("  ESP-NOW RX packets: %lu accepted, %lu sub-channel mismatches\r\n",
+    (unsigned long)accepted, (unsigned long)wrong_subchannel);
 }
 
 void wifichannelCallback(cmd* c) {
@@ -182,7 +200,9 @@ void subchannelCallback(cmd* c) {
     nvmem.begin("parameters", false);
     nvmem.putUChar("subchannel", channel);
     nvmem.end();
+    portENTER_CRITICAL(&mux);
     sub_channel = channel;
+    portEXIT_CRITICAL(&mux);
     Serial.printf("Sub-channel set to %d\r\n", sub_channel);
   }
 }
@@ -256,13 +276,13 @@ void sendCallback(cmd* c) {
     Serial.printf("Text exceeds the %u-byte payload limit\r\n", (unsigned)MAX_PAYLOAD_SIZE);
     return;
   }
-  if (!espnow_send_ready) {
+  if (send_state.load() != SendState::Ready) {
     Serial.println("ESP-NOW is busy. Try again.");
     return;
   }
 
   memcpy(wifi_tx_buffer + 1, message.c_str(), message.length());
-  if (sendPayload(message.length())) Serial.println("Text queued for transmission");
+  sendPayload(message.length(), SendState::TextPending);
 }
 
 //reset
@@ -281,7 +301,9 @@ void resetCallback(cmd* c) {
   wifi_channel = 1;
   uart_baud = 115200;
   debug_baud = 115200;
+  portENTER_CRITICAL(&mux);
   sub_channel = 0;
+  portEXIT_CRITICAL(&mux);
 
   esp_wifi_set_channel(wifi_channel, WIFI_SECOND_CHAN_NONE);
   esp_wifi_scan_stop();
@@ -400,9 +422,15 @@ void setup() {
 }
 
 void loop() {
-  if(Serial0.available() && espnow_send_ready){
+  SendState state = send_state.load();
+  if (state == SendState::TextSent || state == SendState::TextFailed) {
+    Serial.println(state == SendState::TextSent ? "TX: ESP-NOW send completed" : "TX: ESP-NOW send failed");
+    send_state.store(SendState::Ready);
+  }
+
+  if (Serial0.available() && send_state.load() == SendState::Ready) {
     size_t bytes_received = Serial0.readBytes(&wifi_tx_buffer[1], MAX_PAYLOAD_SIZE);
-    if (bytes_received > 0) sendPayload(bytes_received);
+    if (bytes_received > 0) sendPayload(bytes_received, SendState::UartPending);
   }
 
   while(true) {
