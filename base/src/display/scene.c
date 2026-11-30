@@ -8,15 +8,16 @@
 #include "hud.h"
 #include "sprite.h"
 #include "spells.h"
+#include "spell_fx.h"
 #include "tween.h"
 
-// ---- layout (play area rows 12..56) ----
+// ---- layout (play area rows 12..50) ----
 // our castle, up close, standing on the ground at the bottom
 #define OWN_X        17 // 30 wide -> centred on x = 32
-#define OWN_Y        35 // rows 35..56
-#define OWN_LAUNCH_Y 37 // fireballs leave from the great tower
-#define OWN_HIT_Y    44
-#define OWN_CLOUD_Y  31 // storm cloud over our castle
+#define OWN_Y        29 // rows 29..50, above the six-spell HUD
+#define OWN_LAUNCH_Y 31
+#define OWN_HIT_Y    38
+#define OWN_CLOUD_Y  25
 // the enemy castle, far away on the hills
 #define FAR_X        25 // 15 wide -> centred on x = 32
 #define FAR_Y        19 // rows 19..28
@@ -83,7 +84,7 @@ static void land_and_hills(void) {
         hub75_fill_rect(x, top, 1, 34 - top, HUB75_RGB(0, 2, 1));
         // the valley, then the ground our castle stands on
         hub75_fill_rect(x, 34, 1, 14, HUB75_RGB(0, 1, 0));
-        hub75_fill_rect(x, 48, 1, 9, HUB75_RGB(1, 3, 0));
+        hub75_fill_rect(x, 44, 1, 7, HUB75_RGB(1, 3, 0));
     }
 }
 
@@ -160,6 +161,43 @@ static bool lightning_just_struck(const game_t *game, uint32_t viewer, uint32_t 
     return false;
 }
 
+// Status icons have shrinking duration bars; their particles identify the castle.
+static void statuses(const struct Player *p, bool own, uint32_t now) {
+    const int x = own ? 2 : 56;
+    int row = own ? 27 : 13;
+    const bool active[] = {p->burnTicks != 0, p->poisonTicks != 0, p->stunned, p->healTicks != 0};
+    const sprite_t *icons[] = {&SPRITE_FIRE, &SPRITE_POISON, &SPRITE_LIGHTNING, &SPRITE_HEAL};
+    const hub75_color_t colors[] = {HUB75_RED, HUB75_GREEN, HUB75_YELLOW, HUB75_CYAN};
+    const uint32_t left[] = {
+        p->burnTicks ? p->burnNext - now + (p->burnTicks - 1U) * 1000U : 0,
+        p->poisonTicks ? p->poisonNext - now + (p->poisonTicks - 1U) * 1000U : 0,
+        p->stunned ? p->stunUntil - now : 0,
+        p->healTicks ? p->healNext - now + (p->healTicks - 1U) * 750U : 0,
+    };
+    const uint32_t duration[] = {3000, 6000, 1000, 3000};
+    for (int i = 0; i < 4; ++i) {
+        if (!active[i]) continue;
+        hub75_fill_rect(x - 1, row - 1, 7, 8, HUB75_BLACK);
+        sprite_draw(icons[i], x, row);
+        hub75_fill_rect(x, row + 5, (int)((left[i] * 5U + duration[i] - 1) / duration[i]), 1, colors[i]);
+        row += 7;
+        const int base = own ? OWN_HIT_Y : FAR_HIT_Y;
+        for (int j = 0; i != 1 && j < 5; ++j) {
+            const int dx = (int)((now / 90U + (uint32_t)j * 7U) % 23U) - 11;
+            const int dy = (int)((now / 120U + (uint32_t)j * 3U) % 8U);
+            hub75_set_pixel(CENTER_X + dx, base - dy, colors[i]);
+        }
+    }
+    if (p->poisonTicks) {
+        const uint32_t remaining = p->poisonNext - now + (p->poisonTicks - 1U) * 1000U;
+        spell_poison_mist(own ? OWN_HIT_Y : FAR_HIT_Y, own, now, remaining);
+    }
+    if (p->shieldActive) {
+        const int y = own ? OWN_Y + 21 : FAR_Y + 9;
+        hub75_fill_rect(CENTER_X - 8, y, p->shieldHealth * 16 / 20, 1, HUB75_CYAN);
+    }
+}
+
 // ---- the scene ----
 
 void scene_draw(const game_t *game, uint32_t viewer, uint32_t now_ms) {
@@ -187,10 +225,17 @@ void scene_draw(const game_t *game, uint32_t viewer, uint32_t now_ms) {
         const bool outgoing = e->caster == viewer;
         if (e->kind == EFFECT_FIREBALL) {
             fireball(e, outgoing, !outgoing, age);
-        } else {
+        } else if (e->kind == EFFECT_LIGHTNING) {
             lightning(e, !outgoing, age);
+        } else if (e->kind == EFFECT_POISON) {
+            spell_poison_draw(outgoing ? OWN_LAUNCH_Y : FAR_LAUNCH_Y,
+                              outgoing ? FAR_HIT_Y : OWN_HIT_Y, !outgoing, age, e->start_ms);
+        } else {
+            spell_meteor_draw(outgoing ? FAR_HIT_Y : OWN_HIT_Y, !outgoing, age, e->start_ms);
         }
     }
+    statuses(me, true, now_ms);
+    statuses(enemy, false, now_ms);
 
     // a recognised shape that couldn't be cast: red symbol over our castle
     if (me->lastCast && me->lastCastFailed && now_ms - me->lastCastMs < FIZZLE_MS) {

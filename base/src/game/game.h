@@ -32,12 +32,18 @@ typedef enum {
 typedef enum {
     EFFECT_FIREBALL,  // flies from the caster's castle to the other castle
     EFFECT_LIGHTNING, // a cloud gathers over the target, then strikes
+    EFFECT_POISON,
+    EFFECT_METEOR,
 } effect_kind_t;
 
 #define FIREBALL_FLIGHT_MS  700  // cast -> impact
 #define FIREBALL_TOTAL_MS   1400 // until the sparks are gone
 #define LIGHTNING_STRIKE_MS 450
 #define LIGHTNING_TOTAL_MS  1100
+#define POISON_FLIGHT_MS    500
+#define POISON_TOTAL_MS     1000
+#define METEOR_FLIGHT_MS    2000
+#define METEOR_TOTAL_MS     2800
 #define MAX_EFFECTS         8
 
 typedef struct {
@@ -63,6 +69,10 @@ typedef enum {
     GAME_EVENT_COUNT_TICK,
     GAME_EVENT_ROUND_START,
     GAME_EVENT_GAME_OVER,
+    GAME_EVENT_POISON_CAST,
+    GAME_EVENT_POISON_HIT,
+    GAME_EVENT_METEOR_CAST,
+    GAME_EVENT_METEOR_HIT,
     GAME_EVENT_COUNT,
 } game_event_t;
 
@@ -70,6 +80,7 @@ typedef struct {
     game_phase_t phase;
     uint32_t phase_start_ms;
     uint32_t last_regen_ms;
+    uint32_t last_update_ms; // cursor for chronological impacts/status ticks
     struct Player players[2]; // [0] = wand 1 = panel 0, [1] = wand 2 = panel 1
     effect_t effects[MAX_EFFECTS];
     uint32_t events;      // bit per game_event_t since the last game_take_events()
@@ -87,7 +98,7 @@ void game_init(game_t *game, uint32_t now_ms);
 // game-over screen it starts the next round.
 void game_cast(game_t *game, uint8_t wand_id, bns_shape_t shape, uint32_t now_ms);
 
-// advance timers: countdown, mana regeneration, end of game
+// Advance countdown, impacts, status effects and mana chronologically; check end of game.
 void game_tick(game_t *game, uint32_t now_ms);
 
 // the events since the last call (bit per game_event_t), cleared

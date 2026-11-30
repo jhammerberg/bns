@@ -22,6 +22,10 @@ static const cue_t CUES[GAME_EVENT_COUNT] = {
     [GAME_EVENT_COUNT_TICK]     = {&SOUND_COUNT, 180, 4, 0},
     [GAME_EVENT_ROUND_START]    = {&SOUND_START, 220, 4, 0},
     [GAME_EVENT_GAME_OVER]      = {&SOUND_VICTORY, 230, 5, 0},
+    [GAME_EVENT_POISON_CAST]    = {&SOUND_FIRE_CAST, 130, 1, 20},
+    [GAME_EVENT_POISON_HIT]     = {&SOUND_FIZZLE, 180, 2, 20},
+    [GAME_EVENT_METEOR_CAST]    = {&SOUND_ZAP_CAST, 220, 3, 6},
+    [GAME_EVENT_METEOR_HIT]     = {&SOUND_FIRE_HIT, 256, 4, 6},
 };
 
 static uint32_t random_state = 0x2F6E2B1U;

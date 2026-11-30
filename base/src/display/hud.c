@@ -62,18 +62,23 @@ void draw_mana_bar(int mana) {
 }
 
 void draw_spell_row(const struct Player *player) {
+    hub75_fill_rect(0, SPELL_ROW_Y - 1, HUB75_WIDTH, HUB75_HEIGHT - SPELL_ROW_Y + 1, HUB75_BLACK);
     for (size_t i = 0; i < NUM_SPELLS; i++) {
         const int x = SPELL_ROW_X + (int)i * SPELL_SPACING;
         const struct Spell *spell = &SPELLS[i];
         sprite_draw(spell->symbol, x, SPELL_ROW_Y);
-        // shape icon just to the right of the symbol
-        const hub75_color_t color = player->mana >= spell->manaCost ? HUB75_WHITE : HUB75_RED;
-        sprite_draw_tinted(SPRITE_SHAPES[spell->shape], x + SPELL_SYMBOL_SIZE + 1, SPELL_ROW_Y, color);
+        const bool available = player->mana >= spell->manaCost &&
+                               !(spell->type == SHIELD && player->shieldActive);
+        const hub75_color_t color = player->stunned ? HUB75_MAGENTA : available ? HUB75_WHITE : HUB75_RED;
+        sprite_draw_tinted(SPRITE_SHAPES[spell->shape], x, SPELL_SHAPE_Y, color);
+        // A short cost gauge: one pixel per half displayed mana (Meteor = 10).
+        hub75_fill_rect(x + 6, SPELL_ROW_Y + 10 - spell->manaCost / 5,
+                        1, spell->manaCost / 5, HUB75_BLUE);
     }
 }
 
-void draw_victory_screen(bool userWon) {
-    hub75_draw_text(userWon ? "YOU WON!:)" : "YOU LOST:(", 3, 18, HUB75_WHITE, HUB75_BLACK);
+void draw_victory_screen(int result) {
+    hub75_draw_text(result > 0 ? "YOU WON!:)" : result < 0 ? "YOU LOST:(" : "DRAW!", 3, 18, HUB75_WHITE, HUB75_BLACK);
     hub75_draw_text_small("Cast to", 18, 44, HUB75_WHITE, HUB75_BLACK);
     hub75_draw_text_small("play again", 12, 50, HUB75_WHITE, HUB75_BLACK);
 }

@@ -25,6 +25,8 @@ typedef enum {
     BNS_SHAPE_ZIGZAG   = 2,
     BNS_SHAPE_CIRCLE   = 3,
     BNS_SHAPE_V        = 4,
+    BNS_SHAPE_S   = 5, /* poison: letter S */
+    BNS_SHAPE_HOURGLASS     = 6, /* meteor: hourglass outline */
     BNS_SHAPE_COUNT
 } bns_shape_t;
 

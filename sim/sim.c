@@ -7,7 +7,7 @@
 //                            0.5 s ('.' = skip a slot), for headless tests
 //   ./bns-sim --serial /dev/cu.usbmodemXXXX   also take shapes from a real
 //                            receiver XIAO (esp/receiver) over its USB log
-// Keys 1-4 / 7-0 cast for player 1 / 2 (see input_sim.c); R resets.
+// Keys 1-6 / 7890-= cast for player 1 / 2 (see input_sim.c); R resets.
 //
 // Always keeps out/frame.png up to date with what the panels show, and
 // writes the firmware's printf output to out/uart.log.
@@ -174,7 +174,7 @@ int main(int argc, char **argv) {
                 snprintf(wands, sizeof wands, "   receiver: %u shapes", serial_shapes);
             }
             snprintf(status, sizeof status,
-                     "%ux%u  %s  %u fps   cast: 1-4 player 1, 7-0 player 2 "
+                     "%ux%u  %s  %u fps   cast: 1-6 player 1, 7890-= player 2 "
                      "(tri zig circ v)   R resets   Ctrl-C quits%s",
                      (unsigned)HUB75_CHAIN_WIDTH, (unsigned)HUB75_HEIGHT,
                      !g.lit ? "DARK" : g.stalled ? "STALLED (game loop not presenting)" : "OK",

@@ -4,8 +4,8 @@
 //   rows  1-4   health: heart + player bar | connector | enemy bar + skull.
 //               One continuous bar; each side drains toward the middle.
 //   rows  6-10  mana: icon, 10 segments (one per mana point), point count
-//   rows 12-56  play area (free for game effects)
-//   rows 58-62  spell row: each spell's symbol, then the shape that casts it
+//   rows 12-50  play area (free for game effects)
+//   rows 52-56 / 58-62: six spell symbols / their gesture hints
 
 #ifndef HUD_H
 #define HUD_H
@@ -37,11 +37,12 @@
 #define MANA_NUMBER_Y       (MANA_Y - 1) // 5 rows tall, centred on the bar
 #define MANA_NUMBER_RIGHT   ((int)HUB75_WIDTH - 1) // last column of the number
 
-// spell row along the bottom: 4 spells, 16 pixels apart
+// Six columns, symbols above gesture hints (both fit on every 64-pixel panel).
 #define SPELL_SYMBOL_SIZE 5
-#define SPELL_ROW_Y       ((int)HUB75_HEIGHT - SPELL_SYMBOL_SIZE - 1)
+#define SPELL_ROW_Y       52
+#define SPELL_SHAPE_Y     58
 #define SPELL_ROW_X       2
-#define SPELL_SPACING     16
+#define SPELL_SPACING     10
 
 // free space between the status rows and the spell row
 #define PLAY_AREA_Y      (MANA_NUMBER_Y + 5 + 1)
@@ -54,7 +55,7 @@ void draw_opponent_health_bar(int health);
 // spell symbols + shapes; a shape is white if affordable, red if not
 void draw_spell_row(const struct Player *player);
 
-void draw_victory_screen(bool userWon);
+void draw_victory_screen(int result); // positive = won, negative = lost, zero = draw
 void draw_countdown_number(char num);
 
 // in-game HUD (health, mana, spell row) for `player`, with `opponent` as the
