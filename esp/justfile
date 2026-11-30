@@ -1,0 +1,28 @@
+# ESP justfile
+
+set no-cd
+
+board := "esp32:esp32:XIAO_ESP32C6" # probably wont change
+
+setup:
+    @echo "{{YELLOW}}{{BOLD}}Running first time setup...{{NORMAL}}"
+    arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+    arduino-cli core update-index
+    arduino-cli core install esp32:esp32
+    arduino-cli lib install SimpleCLI
+    @echo "{{GREEN}}Done!{{NORMAL}}"
+
+build sketch="Wireless_UART":
+    @echo "{{YELLOW}}{{BOLD}}Building {{ sketch }}...{{NORMAL}}"
+    arduino-cli compile --fqbn {{ board }} --build-path "esp/{{ sketch }}/build" esp/{{ sketch }}/
+    @echo "{{GREEN}}Done!{{NORMAL}}"
+
+flash sketch="Wireless_UART" port="/dev/ttyACM0": (build)
+    @echo "{{YELLOW}}{{BOLD}}Flashing {{ sketch }} to {{ port }}...{{NORMAL}}"
+    arduino-cli upload --fqbn {{ board }} --port {{ port }} --build-path "esp/{{ sketch }}/build" esp/{{ sketch }}/
+    @echo "{{GREEN}}Done!{{NORMAL}}"
+
+monitor port="/dev/ttyACM0" baud="115200":
+    @echo "{{YELLOW}}{{BOLD}}Monitoring {{ port }}...{{NORMAL}}"
+    arduino-cli monitor --port {{ quote(port) }} --config {{ quote("baudrate=" + baud) }}
+    @echo "{{GREEN}}Done!{{NORMAL}}"
