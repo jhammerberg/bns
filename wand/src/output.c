@@ -17,7 +17,7 @@ static uint8_t next_sequence;
 void output_init(void) {
     // The BSP sets up USIC0 CH0 at 115200 8N1 and routes DX3 to RXD.
     const XMC_GPIO_CONFIG_t tx = {
-        .mode = P2_0_AF_U0C0_DOUT0,
+        .mode = XMC_GPIO_MODE_OUTPUT_PUSH_PULL | P2_0_AF_U0C0_DOUT0,
         .output_level = XMC_GPIO_OUTPUT_LEVEL_HIGH,
     };
     XMC_GPIO_Init(XMC_GPIO_PORT2, 0, &tx);

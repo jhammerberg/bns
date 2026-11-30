@@ -37,18 +37,16 @@ void SysTick_Handler(void) {
 }
 
 // Debug UART output - must be disabled for BNS protocol
-/*
-int _write(int file, char *ptr, int len) {
-    (void)file;
-    for (int i = 0; i < len; ++i) {
-        if (ptr[i] == '\n') {
-            XMC_UART_CH_Transmit(usic_0_ch_0_HW, '\r');
-        }
-        XMC_UART_CH_Transmit(usic_0_ch_0_HW, ptr[i]);
-    }
-    return len;
-}
-*/
+// int _write(int file, char *ptr, int len) {
+//     (void)file;
+//     for (int i = 0; i < len; ++i) {
+//         if (ptr[i] == '\n') {
+//             XMC_UART_CH_Transmit(usic_0_ch_0_HW, '\r');
+//         }
+//         XMC_UART_CH_Transmit(usic_0_ch_0_HW, ptr[i]);
+//     }
+//     return len;
+// }
 
 static void led(bool on) {
     XMC_GPIO_SetOutputLevel(CYBSP_USER_LED_PORT, CYBSP_USER_LED_PIN, on ? CYBSP_LED_STATE_ON : CYBSP_LED_STATE_OFF);
