@@ -72,6 +72,18 @@ esp_err_t bno055_init(int sda_gpio, int scl_gpio, uint8_t *address_out) {
         address = 0x29;
     } else {
         ESP_LOGE(TAG, "no device at 0x28 or 0x29 (check wiring, power, PS0/PS1 low)");
+        int answered = 0;
+        for (uint16_t a = 0x08; a < 0x78; ++a) { // 0x40: PS0 high (HID-I2C mode)
+            const esp_err_t err = i2c_master_probe(bus, a, I2C_TIMEOUT);
+            if (err == ESP_OK) {
+                ESP_LOGE(TAG, "something answers at 0x%02x", a);
+                answered++;
+            } else if (err == ESP_ERR_TIMEOUT) {
+                ESP_LOGE(TAG, "bus stuck, scan stopped");
+                break;
+            }
+        }
+        ESP_LOGE(TAG, "full scan: %d devices", answered);
         return ESP_ERR_NOT_FOUND;
     }
 

@@ -25,8 +25,9 @@
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
   #devs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; position: sticky; top: 0; z-index: 1; background: #f6f5f2; padding: 8px 0; }
-  #devs button { font: inherit; padding: 6px 14px; border: 2px solid #bbb; border-radius: 18px; background: #fff; color: inherit; cursor: pointer; }
-  #devs button[aria-pressed=true] { background: #1d1d1f; border-color: #1d1d1f; color: #fff; }
+  #devs button, .btns button { font: inherit; padding: 6px 14px; border: 2px solid #bbb; border-radius: 18px; background: #fff; color: inherit; cursor: pointer; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  #devs button[aria-pressed=true], .btns button[aria-pressed=true] { background: #1d1d1f; border-color: #1d1d1f; color: #fff; }
   #pinmaps.filter [data-dev] { opacity: .12; }
   #pinmaps.filter [data-dev].on { opacity: 1; }
   #pinmaps.filter svg [data-dev].on rect, #pinmaps.filter svg [data-dev].on circle { stroke: #ffb300; stroke-width: 3.5; }
@@ -227,7 +228,7 @@
 <tr><td>X1/X2 pin numbers, VDD5 = X1·35 / X2·31, GND = X1·37/39/40, X2·37–40</td><td>Relax Kit manual Fig. 7 + schematic sheet 3/3</td><td>✔ match</td></tr>
 <tr><td>HUB75 A–E on P6.0–P6.4, OE on P6.5; RGB, CLK, LAT unchanged on P5.0–P5.7</td><td>Kit manual Fig. 7; <code>hub75.c</code></td><td>⚠ match, not tested on hardware</td></tr>
 <tr><td>UART: P0.4 = U1C0.DX0A, P0.5 = U1C0.DOUT0</td><td>XMCLib pin map; <code>input.c</code></td><td>⚠ match, not tested on hardware</td></tr>
-<tr><td>I2S: P0.1 / P0.10 / P0.2 = U1C1 DOUT0 / SCLKOUT / SELO1</td><td>XMCLib pin map</td><td>⚠ no driver yet</td></tr>
+<tr><td>I2S: P0.1 / P0.10 / P0.2 = U1C1 DOUT0 / SCLKOUT / SELO1</td><td>XMCLib pin map; <code>audio_out.c</code></td><td>⚠ match, not tested on hardware</td></tr>
 <tr><td>XIAO D6 = GPIO16 TX, D7 = GPIO17 RX</td><td>XIAO wiki pin map, pinout CSV, <code>esp/receiver/main/main.c</code></td><td>✔</td></tr>
 <tr><td>Kit USB → VDD5 through Schottky (D101 on X100, D103 on X101)</td><td>Kit schematic sheet 1/3, BOM (BAS3010A)</td><td>✔ no back-feed into Mac</td></tr>
 <tr><td>X1·38 = VDD3.3, X1·40 = GND</td><td>Relax Kit manual Fig. 7</td><td>✔</td></tr>
@@ -236,6 +237,62 @@
 <tr><td>HUB75 connector pinout</td><td>not in reference/ (industry convention)</td><td>⚠ check panel silkscreen</td></tr>
 </table>
 </div>
+
+<!-- ============================================================ -->
+<h2 id="wand">8. Wand: XIAO and GY-BNO055</h2>
+<div class="warn"><b>Ground link goes h2 &rarr; h4, never h5.</b> Row 5 is SCL: a link there shorts it and the IMU is not found. <b>Unplug USB (and battery) every time you touch a wire.</b> If the IMU gets warm, unplug.</div>
+<p>IMU pins, as printed: <b>VIN, GND, SCL, SDA, ADD, INT, BOOT, RST</b>. Both views use the same XIAO pins and firmware. <b>Jumper wiring tested on wand 1 (2026-11-30):</b> found at 0x29, spells cast. Docked: not tested yet.</p>
+<div id="wandopts" class="btns" role="group" aria-label="Wand views"></div>
+<div class="card">
+<svg viewBox="-50 40 1080 575" id="wandsvg"></svg>
+<div class="legend"><span><i style="background:#e8590c"></i>3.3 V</span><span><i style="background:#1d1d1f"></i>GND</span><span><i style="background:#1c7ed6"></i>SCL</span><span><i style="background:#9c36b5"></i>SDA</span><span><i style="background:#2f9e44"></i>button input</span><span><i style="background:#74797f"></i>held low by firmware</span></div>
+</div>
+<div class="card" style="overflow-x:auto"><table id="wandtable"></table></div>
+<div class="card"><ol>
+<li>Firmware first: SCL on D9, SDA on D8 (<code>esp/wand/main/main.c</code>). Wand 1 has it; <b>wand 2 must be reflashed</b>, with Wand ID 2, before a GY board goes near it.</li>
+<li>USB and battery unplugged. Remove the four jumpers and any old ground link.</li>
+<li>XIAO in <b>c</b> and <b>g</b>, USB-C up; its 5V row is row 1.</li>
+<li>IMU in <b>j</b>, <b>VIN in row 3</b> (beside 3V3), at the <b>USB end</b>. Turned round, its SCL lands on 5V.</li>
+<li>Ground link: short wire <b>h2 &rarr; h4</b>. Row 5 holds only D9 and SCL.</li>
+<li><b>Meter, unpowered:</b> 3V3&ndash;VIN, GND&ndash;GND, D9&ndash;SCL, D8&ndash;SDA beep. VIN&ndash;GND, SCL&ndash;GND, SDA&ndash;GND, SCL&ndash;SDA don't.</li>
+<li>Plug in. The log must say <code>BNO055 ready at 0x29</code>. If not, read its <code>pins</code> line (below).</li>
+<li>Strap both boards down: a loose IMU looks like bad recognition.</li>
+<li>New GY board: check its mode pads (S0/S1 or PS0/PS1) are low, and do the jumper test before docking it.</li>
+</ol></div>
+<div class="card" style="overflow-x:auto"><table>
+<tr><th>Log, when not found</th><th>Means</th></tr>
+<tr><td><code>SDA 1/1 SCL 0/0</code></td><td>SCL held low: ground link in row 5, or SCL bridged to GND</td></tr>
+<tr><td><code>SDA 0/0</code></td><td>SDA held low: short, or the IMU has no power</td></tr>
+<tr><td><code>1/0</code> on a line</td><td>that line is open: joint, or pin not seated</td></tr>
+<tr><td><code>SDA 1/1 SCL 1/1</code>, scan 0 devices</td><td>connected but silent: mode pads, power on the board, or the chip</td></tr>
+</table></div>
+<div class="note"><b>Casts wrong or not recognised?</b> Check in this order, before re-recording gestures:
+<ol>
+<li><b>X axis.</b> <code>shape.c</code> tracks the sensor's X, which must point to the wand's tip. Docking can turn it; that is a firmware remap. Not checked yet for this board.</li>
+<li><b>Calibration.</b> The sensor is reset at every boot: hold still about 5 s, then a slow figure-8.</li>
+<li><b>Magnetometer.</b> NDOF mode uses the compass, which steel, speakers and batteries disturb. Try IMUPLUS mode.</li>
+<li>Only then re-record the templates.</li>
+</ol></div>
+
+<!-- ============================================================ -->
+<h2 id="wandxmc">9. Wand: XMC4200 + XIAO + GY-BNO055</h2>
+<div class="warn"><b>Proposed, assumes the board is an XMC4200 Platform2Go.</b> Don't connect it yet: today's XIAO firmware drives I2C and would fight the XMC. The XIAO needs radio-only firmware first. <b>Both USBs out</b> whenever you touch a wire.</div>
+<p>The XMC reads the IMU and recognises gestures; the XIAO is only the radio. The breadboard is section 8's docked layout, unchanged, plus <b>five wires from five neighbouring mikroBUS pins (9&ndash;13)</b>. The button is the one on the XMC board.</p>
+<div class="card">
+<svg viewBox="-20 -10 1210 640" id="xmcsvg"></svg>
+<div class="legend"><span><i style="background:#d62828"></i>5 V</span><span><i style="background:#1d1d1f"></i>GND</span><span><i style="background:#1c7ed6"></i>SCL</span><span><i style="background:#9c36b5"></i>SDA</span><span><i style="background:#f08c00"></i>UART: XMC &rarr; XIAO</span><span><i style="background:#e8590c"></i>3.3 V (in the breadboard)</span></div>
+</div>
+<div class="card" style="overflow-x:auto"><table id="xmctable"><tr><th>mikroBUS pin</th><th>XMC4200</th><th>Breadboard hole</th><th>Joins</th></tr></table></div>
+<div class="card"><ol>
+<li>Flash the XIAO with radio-only firmware (D8, D9 as inputs; UART RX on D0). Not written yet.</li>
+<li>Breadboard as in section 8: ground link <b>h2 &rarr; h4</b>. Remove the D5/D6 button plug.</li>
+<li>With everything unpowered, add the five wires. Meter: 5V&ndash;GND, 5V&ndash;3V3, SCL&ndash;GND, SDA&ndash;GND don't beep.</li>
+<li><b>One USB at a time.</b> Normally: power only the XMC board (X101). It feeds the XIAO's 5V pin, whose regulator feeds the IMU. To flash the XIAO, unplug the XMC board's USB and pull the 5V wire first.</li>
+<li>Power in the wand: one USB power bank into the XMC board.</li>
+</ol></div>
+<div class="note"><b>Fallback:</b> unplug the five wires, put the button plug back on D5/D6, flash the section 8 firmware: the ESP-only wand again.<br>
+<b>Later:</b> mikroBUS 14 (RX, P2.15) &larr; XIAO D1 (hole a2) adds base &rarr; wand messages for haptics: one more wire, next in the row.<br>
+<b>Checked:</b> Platform2Go manual Fig. 8 and Table 7; XMC4200 datasheet: I2C = U0C1 (P2.5, P3.0), UART = U1C0 (P2.14, P2.15), different channels. <b>Not checked:</b> your actual board, whether its mikroBUS socket is fitted, XMC I2C with this IMU. The board is 66 &times; 129 mm.</div>
 </main>
 
 <script>
@@ -504,6 +561,117 @@ for (const [dev, label] of Object.entries(DEVICES)) {
   b.type = "button"; b.value = dev; b.textContent = label;
   b.setAttribute("aria-pressed", "false");
   b.onclick = () => select(dev);
+}
+
+/* ---------- wand breadboard ---------- */
+{
+  const opts = document.getElementById("wandopts"), w = document.getElementById("wandsvg"), table = document.getElementById("wandtable");
+  const XC = { a: 280, b: 320, c: 360, d: 400, e: 440, f: 560, g: 600, h: 640, i: 680, j: 720 }, Y = r => 105 + (r - 1) * 48;
+  const SDA = "#9c36b5", SCL = "#1c7ed6", BTN = "#2f9e44", LOW = "#74797f";
+  let docked = true;
+  const T = (x, y, t, size = 12, anchor = "middle", fill = "#222", weight = 600) => el(w, "text", { x, y, "font-size": size, "text-anchor": anchor, fill, "font-weight": weight }, t);
+  const dot = (x, y, fill, r = 6) => el(w, "circle", { cx: x, cy: y, r, fill, stroke: "#fff" });
+  const line = (d, stroke, width = 4) => el(w, "path", { d, fill: "none", stroke, "stroke-width": width, "stroke-linejoin": "round", "stroke-linecap": "round" });
+  const box = (x, y, width, height, fill, rx = 8, extra = {}) => el(w, "rect", { x, y, width, height, rx, fill, ...extra });
+  const LEFT = ["D0", "D1", "D2", "D3", "D4", "D5", "D6"], RIGHT = ["5V", "GND", "3V3", "D10", "D9", "D8", "D7"];
+  const IMU = [["VIN", V33], ["GND", C.gnd], ["SCL", SCL], ["SDA", SDA], ["ADD"], ["INT"], ["BOOT"], ["RST"]]; // rows 3..10 when docked
+  const WIRES = [["3V3", "VIN", V33], ["GND", "GND", C.gnd], ["D9", "SCL", SCL], ["D8", "SDA", SDA]];
+  function draw() {
+    w.replaceChildren();
+    box(255, 72, 490, 480, "#faf7ef", 8, { stroke: "#cfc6ae" }); box(470, 72, 60, 480, "#ebe4d2", 0);
+    for (const [l, x] of Object.entries(XC)) T(x, 66, l, 12, "middle", "#888");
+    for (let r = 1; r <= 10; r++) {
+      T(246, Y(r) + 4, r, 12, "middle", "#888");
+      if (docked && r >= 3 && r <= 6) el(w, "path", { d: `M${XC.g} ${Y(r)}H${XC.j}`, stroke: IMU[r - 3][1], "stroke-width": 9, opacity: .28 });
+      if (docked && r === 2) el(w, "path", { d: `M${XC.g} ${Y(2)}H${XC.j}`, stroke: C.gnd, "stroke-width": 9, opacity: .28 });
+      if (r === 6 || r === 7) el(w, "path", { d: `M${XC.a} ${Y(r)}H${XC.c}`, stroke: r === 6 ? BTN : LOW, "stroke-width": 9, opacity: .28 });
+      for (const x of Object.values(XC)) box(x - 4, Y(r) - 4, 8, 8, "#c9c2ae", 0);
+    }
+    box(344, 78, 272, 338, "#1f3d2b", 12); box(440, 56, 80, 38, "#aaa", 6); T(480, 80, "USB-C");
+    T(480, 235, "XIAO ESP32-C6", 15, "middle", "#fff"); T(480, 407, "antenna end", 11, "middle", "#bfe3c9");
+    const used = Object.fromEntries(WIRES.map(([a, , c]) => [a, c]));
+    LEFT.forEach((n, k) => { dot(XC.c, Y(k + 1), n === "D5" ? BTN : n === "D6" ? LOW : "#888"); T(XC.c + 14, Y(k + 1) + 4, n, 11, "start", "#fff"); });
+    RIGHT.forEach((n, k) => { dot(XC.g, Y(k + 1), used[n] || (docked && n === "D10" ? C.gnd : "#888")); T(XC.g - 14, Y(k + 1) + 4, n, 11, "end", "#fff"); });
+    line(`M${XC.b} ${Y(6)}H130`, BTN, 3); line(`M${XC.b} ${Y(7)}H130`, LOW, 3); dot(XC.b, Y(6), BTN, 5); dot(XC.b, Y(7), LOW, 5);
+    box(70, Y(6) - 10, 66, 68, "#333", 6); el(w, "circle", { cx: 103, cy: Y(6) + 24, r: 15, fill: BTN }); T(60, Y(6) + 28, "draw button", 12, "end");
+    // IMU
+    const px = docked ? XC.j : 870, row = k => Y(docked ? k + 3 : k + 2);
+    box(px - (docked ? 18 : 20), row(0) - 26, docked ? 150 : 150, row(7) - row(0) + 52, "#22487a", 10, { opacity: .95 });
+    T(px + 80, row(0) - 34, "GY-BNO055", 13, "middle", "#22487a");
+    IMU.forEach(([n, col], k) => { dot(px, row(k), col || "#8fa3bd"); T(px + 14, row(k) + 4, n + (col ? "" : ": open"), 12, "start", col ? "#fff" : "#9fb6d4", col ? 700 : 400); });
+    if (docked) {
+      line(`M${XC.h} ${Y(2)}C${XC.h - 16} ${Y(2.6)} ${XC.h - 16} ${Y(3.4)} ${XC.h} ${Y(4)}`, C.gnd); dot(XC.h, Y(2), C.gnd, 5); dot(XC.h, Y(4), C.gnd, 5);
+      T(XC.h, 575, "short wire h2 \u2192 h4 (not h5)", 12);
+      line(`M${XC.h - 9} ${Y(5) - 9}L${XC.h + 9} ${Y(5) + 9}M${XC.h + 9} ${Y(5) - 9}L${XC.h - 9} ${Y(5) + 9}`, "#d62828", 3);
+    } else {
+      // wires in h so the rows stay visible; GND and VIN cross on the way
+      const lane = { GND: 770, VIN: 790, SCL: 810, SDA: 830 };
+      WIRES.forEach(([a, b, col]) => {
+        const y0 = Y(RIGHT.indexOf(a) + 1), y1 = row(IMU.findIndex(p => p[0] === b));
+        line(`M${XC.h} ${y0}H${lane[b]}V${y1}H${px}`, "#fff", 7); line(`M${XC.h} ${y0}H${lane[b]}V${y1}H${px}`, col, 4); dot(XC.h, y0, col, 5); dot(px, y1, col); });
+      T(XC.h + 20, 575, "four jumper wires, nothing docked", 12);
+    }
+    table.innerHTML = docked
+      ? "<tr><th>Row</th><th>XIAO pin (g)</th><th>IMU pin (j)</th><th>Result</th></tr>" +
+        [["5V", "", "leave empty"], ["GND", "", "ground link to row 4"], ["3V3", "VIN", "IMU power"], ["D10", "GND", "IMU GND via link; D10 unused input"], ["D9", "SCL", "I2C"], ["D8", "SDA", "I2C"], ["D7", "ADD", "D7 unused input"], ["", "INT", "open"], ["", "BOOT", "open"], ["", "RST", "open"]]
+          .map(([a, b, c], k) => `<tr><td>${k + 1}</td><td>${a || "\u2013"}</td><td>${b || "\u2013"}</td><td>${c}</td></tr>`).join("")
+      : "<tr><th>XIAO pin</th><th>IMU pin</th><th>Wire from</th></tr>" + WIRES.map(([a, b, col]) => `<tr><td><span class="sw" style="background:${col}"></span>${a}</td><td>${b}</td><td>h${RIGHT.indexOf(a) + 1}</td></tr>`).join("");
+    for (const b of opts.children) b.setAttribute("aria-pressed", (b.value === "docked") === docked);
+  }
+  for (const [value, label] of [["docked", "Docked"], ["jumpers", "Jumper test"]]) {
+    const b = opts.appendChild(document.createElement("button")); b.type = "button"; b.value = value; b.textContent = label; b.onclick = () => { docked = value === "docked"; draw(); };
+  }
+  draw();
+}
+
+/* ---------- wand: XMC4200 + XIAO + IMU ---------- */
+{
+  const w = document.getElementById("xmcsvg"), table = document.getElementById("xmctable");
+  const XC = { a: 60, b: 95, c: 130, d: 165, e: 200, f: 305, g: 340, h: 375, i: 410, j: 445 }, Y = r => 90 + (r - 1) * 48;
+  const SDA = "#9c36b5", SCL = "#1c7ed6";
+  const T = (x, y, t, size = 12, anchor = "middle", fill = "#222", weight = 600) => el(w, "text", { x, y, "font-size": size, "text-anchor": anchor, fill, "font-weight": weight }, t);
+  const dot = (x, y, fill, r = 6) => el(w, "circle", { cx: x, cy: y, r, fill, stroke: "#fff" });
+  const line = (d, stroke, width = 4) => { el(w, "path", { d, fill: "none", stroke: "#fff", "stroke-width": width + 4, "stroke-linejoin": "round" }); el(w, "path", { d, fill: "none", stroke, "stroke-width": width, "stroke-linejoin": "round" }); };
+  const box = (x, y, width, height, fill, rx = 8, extra = {}) => el(w, "rect", { x, y, width, height, rx, fill, ...extra });
+  // [mikroBUS pin, its label, XMC port, hole, joins, colour]
+  const LINKS = [[13, "TX", "P2.14 (U1C0)", "a1", "XIAO D0 (UART RX)", C.tx], [12, "SCL", "P3.0 (U0C1)", "h5", "IMU SCL; D9 stays an input", SCL],
+                 [11, "SDA", "P2.5 (U0C1)", "h6", "IMU SDA; D8 stays an input", SDA], [10, "5V", "VDD5", "h1", "XIAO 5V", C.red], [9, "GND", "GND", "i2", "XIAO GND", C.gnd]];
+  const hole = n => [XC[n[0]], Y(+n.slice(1))];
+  box(38, 58, 432, 490, "#faf7ef", 8, { stroke: "#cfc6ae" }); box(228, 58, 50, 490, "#ebe4d2", 0);
+  for (const [l, x] of Object.entries(XC)) T(x, 52, l, 11, "middle", "#888");
+  const rowCol = { 1: C.red, 2: C.gnd, 3: V33, 4: C.gnd, 5: SCL, 6: SDA };
+  for (let r = 1; r <= 10; r++) {
+    T(30, Y(r) + 4, r, 11, "middle", "#888");
+    if (rowCol[r]) el(w, "path", { d: `M${XC.g} ${Y(r)}H${XC.j}`, stroke: rowCol[r], "stroke-width": 9, opacity: .25 });
+    if (r === 1) el(w, "path", { d: `M${XC.a} ${Y(1)}H${XC.c}`, stroke: C.tx, "stroke-width": 9, opacity: .25 });
+    for (const x of Object.values(XC)) box(x - 4, Y(r) - 4, 8, 8, "#c9c2ae", 0);
+  }
+  box(116, 64, 238, 336, "#1f3d2b", 12); box(195, 42, 80, 36, "#aaa", 6); T(235, 65, "USB-C");
+  T(235, 215, "XIAO ESP32-C6", 14, "middle", "#fff"); T(235, 235, "radio only", 11, "middle", "#bfe3c9"); T(235, 392, "antenna end", 11, "middle", "#bfe3c9");
+  ["D0", "D1", "D2", "D3", "D4", "D5", "D6"].forEach((n, k) => { dot(XC.c, Y(k + 1), k ? "#888" : C.tx); T(XC.c + 13, Y(k + 1) + 4, n, 11, "start", "#fff"); });
+  ["5V", "GND", "3V3", "D10", "D9", "D8", "D7"].forEach((n, k) => { dot(XC.g, Y(k + 1), rowCol[k + 1] || "#888"); T(XC.g - 13, Y(k + 1) + 4, n, 11, "end", "#fff"); });
+  box(428, Y(3) - 24, 125, Y(10) - Y(3) + 46, "#22487a", 10, { opacity: .95 }); T(515, Y(3) - 32, "GY-BNO055", 12, "middle", "#22487a");
+  [["VIN", V33], ["GND", C.gnd], ["SCL", SCL], ["SDA", SDA], ["ADD"], ["INT"], ["BOOT"], ["RST"]].forEach(([n, col], k) => { dot(XC.j, Y(k + 3), col || "#8fa3bd"); T(XC.j + 13, Y(k + 3) + 4, n + (col ? "" : ": open"), 11, "start", col ? "#fff" : "#9fb6d4", col ? 700 : 400); });
+  line(`M${XC.h} ${Y(2)}C${XC.h - 14} ${Y(2.6)} ${XC.h - 14} ${Y(3.4)} ${XC.h} ${Y(4)}`, C.gnd); dot(XC.h, Y(2), C.gnd, 5); dot(XC.h, Y(4), C.gnd, 5);
+  // XMC board
+  box(700, 30, 470, 560, "#e8eef7", 12, { stroke: "#4a6fa5", "stroke-width": 2 });
+  T(935, 60, "XMC4200 Platform2Go", 16, "middle", "#2b4a78"); T(935, 80, "reads IMU + button, recognises gestures", 11, "middle", "#4a6fa5");
+  box(1010, 290, 110, 54, "#cfd8e6", 8); el(w, "circle", { cx: 1035, cy: 317, r: 13, fill: "#2f9e44" }); T(1055, 313, "BUTTON1", 10, "start"); T(1055, 328, "P1.15", 10, "start", "#555", 400);
+  T(1065, 362, "draw button: no wire", 10, "middle", "#555", 400);
+  box(1010, 555, 110, 24, "#999", 4); T(1065, 571, "X101 USB: power", 10);
+  // mikroBUS, top view: left column 1..8, right column 16..9
+  const mx = 760, my = r => 150 + r * 50;
+  box(mx - 25, 118, 190, 420, "#2a2d33", 6); T(mx + 70, 108, "mikroBUS from above, turned 180\u00b0", 12);
+  ["8 GND", "7 3.3V", "6 MOSI", "5 MISO", "4 SCK", "3 CS", "2 RST", "1 AN"].forEach((n, k) => { dot(mx + 110, my(k), "#666", 6); T(mx + 122, my(k) + 4, n, 10, "start", "#8a8f98", 400); });
+  T(mx + 70, 526, "go by the printed names", 10, "middle", "#ccc", 400);
+  const pins = [[9, "GND"], [10, "5V"], [11, "SDA"], [12, "SCL"], [13, "TX"], [14, "RX"], [15, "INT"], [16, "PWM"]];
+  const py = Object.fromEntries(pins.map(([n], k) => [n, my(k)]));
+  const route = { 13: (x, y) => `M${x} ${y}V14H600V${py[13]}H${mx}`, 10: (x, y) => `M${x} ${y}H645V${py[10]}H${mx}`, 9: (x, y) => `M${x} ${y}H660V${py[9]}H${mx}`,
+                  12: (x, y) => `M${x} ${y}V566H615V${py[12]}H${mx}`, 11: (x, y) => `M${x} ${y}H${XC.i}V584H630V${py[11]}H${mx}` };
+  for (const [n, , , h, , col] of LINKS) { line(route[n](...hole(h)), col); dot(...hole(h), col, 5); }
+  pins.forEach(([n, name]) => { const l = LINKS.find(k => k[0] === n); dot(mx, py[n], l ? l[5] : "#666", l ? 8 : 6); T(mx + 14, py[n] + 4, `${n} ${name}`, 11, "start", l ? "#fff" : "#8a8f98", l ? 700 : 400); });
+  for (const [n, name, port, h, joins, col] of LINKS.slice().reverse())
+    table.appendChild(document.createElement("tr")).innerHTML = `<td><span class="sw" style="background:${col}"></span>${n} ${name}</td><td>${port}</td><td>${h}</td><td>${joins}</td>`;
 }
 </script>
 </body>

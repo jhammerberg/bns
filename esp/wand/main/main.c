@@ -8,8 +8,11 @@
  * idf.py menuconfig -> BNS wand -> Stream raw IMU samples.
  *
  * Wiring (XIAO ESP32-C6 -> BNO055 breakout):
- *   3V3 -> VIN, GND -> GND, D10 (GPIO18) -> SDA, D9 (GPIO20) -> SCL
- *   draw button: D8 (GPIO19) -> button -> GND (internal pull-up)
+ * GY-BNO055, same pins on jumpers or docked (docs/base-wiring.html section 8):
+ *   3V3 -> VIN, GND -> GND, D9 (GPIO20) -> SCL, D8 (GPIO19) -> SDA
+ *   docked, D10 (GPIO18) is in the IMU's GND row and D7 (GPIO17) in its ADD
+ *   row: both must stay inputs.
+ *   draw button: D5 (GPIO23, internal pull-up) -> button -> D6 (GPIO16, held low)
  */
 
 #include <string.h>
@@ -26,10 +29,13 @@
 #include "protocol.h"
 #include "shape.h"
 
-#define IMU_SDA_GPIO     18 // XIAO D10
+#define IMU_SDA_GPIO     19 // XIAO D8
 #define IMU_SCL_GPIO     20 // XIAO D9
 #define IMU_PERIOD_MS    10 // 100 Hz, the BNO055 fusion output rate
-#define DRAW_BUTTON_GPIO 19 // XIAO D8, low while the draw button is held
+#define DRAW_BUTTON_GPIO 23 // XIAO D5, low while the draw button is held
+#define DRAW_GROUND_GPIO 16 // XIAO D6, held low: the button's other leg
+#define IMU_GND_ROW_GPIO 18 // XIAO D10, wired to GND when docked: input only
+#define IMU_ADD_ROW_GPIO 17 // XIAO D7, in the IMU's ADD row when docked: input only
 #define LED_GPIO         15 // XIAO user LED, wired from 3V3: low = on
 
 static const char *TAG = "wand";
@@ -72,10 +78,25 @@ static void send_shape(bns_shape_t shape) {
     }
 }
 
+// With our pull-up replaced by a pull-down, a line stays high only if something
+// outside (the IMU's own pull-up resistors) holds it there.
+static int held_high_outside(int gpio, gpio_pull_mode_t restore) {
+    gpio_set_pull_mode(gpio, GPIO_PULLDOWN_ONLY);
+    vTaskDelay(pdMS_TO_TICKS(20));
+    const int level = gpio_get_level(gpio);
+    gpio_set_pull_mode(gpio, restore);
+    return level;
+}
+
 static void imu_connect(void) {
     uint8_t address;
     while (bno055_init(IMU_SDA_GPIO, IMU_SCL_GPIO, &address) != ESP_OK) {
         ESP_LOGE(TAG, "BNO055 not found, retrying in 1 s");
+        // a working, connected IMU: SDA 1/1, SCL 1/1
+        ESP_LOGE(TAG, "pins (level/held high by IMU): SDA %d/%d SCL %d/%d, GND row (D10) %d",
+                 gpio_get_level(IMU_SDA_GPIO), held_high_outside(IMU_SDA_GPIO, GPIO_PULLUP_ONLY),
+                 gpio_get_level(IMU_SCL_GPIO), held_high_outside(IMU_SCL_GPIO, GPIO_PULLUP_ONLY),
+                 gpio_get_level(IMU_GND_ROW_GPIO));
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
     ESP_LOGI(TAG, "BNO055 ready at 0x%02x", address);
@@ -95,6 +116,17 @@ static void blink(int times, int on_ms, int off_ms) {
 }
 
 static void gpio_setup(void) {
+    const gpio_config_t unused = {
+        .pin_bit_mask = 1ULL << IMU_GND_ROW_GPIO | 1ULL << IMU_ADD_ROW_GPIO,
+        .mode = GPIO_MODE_INPUT,
+    };
+    ESP_ERROR_CHECK(gpio_config(&unused));
+    const gpio_config_t button_ground = {
+        .pin_bit_mask = 1ULL << DRAW_GROUND_GPIO,
+        .mode = GPIO_MODE_OUTPUT,
+    };
+    ESP_ERROR_CHECK(gpio_config(&button_ground));
+    ESP_ERROR_CHECK(gpio_set_level(DRAW_GROUND_GPIO, 0));
     const gpio_config_t button = {
         .pin_bit_mask = 1ULL << DRAW_BUTTON_GPIO,
         .mode = GPIO_MODE_INPUT,
