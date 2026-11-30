@@ -24,7 +24,7 @@ build sketch="Wireless_UART":
     arduino-cli compile --fqbn {{ board }} --build-path "esp/{{ sketch }}/build" esp/{{ sketch }}/
     @echo "{{GREEN}}Done!{{NORMAL}}"
 
-flash sketch="Wireless_UART" port="/dev/ttyACM0": (build)
+flash sketch="Wireless_UART" port="/dev/ttyACM0": (build sketch)
     @echo "{{YELLOW}}{{BOLD}}Flashing {{ sketch }} to {{ port }}...{{NORMAL}}"
     arduino-cli upload --fqbn {{ board }} --port {{ port }} --build-path "esp/{{ sketch }}/build" esp/{{ sketch }}/
     @echo "{{GREEN}}Done!{{NORMAL}}"
