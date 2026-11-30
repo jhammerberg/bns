@@ -24,7 +24,7 @@
 #define BASE_UART_RX 17 // XIAO D7
 
 static const char *TAG = "receiver";
-static const char *const SHAPE_NAMES[BNS_SHAPE_COUNT] = {"none", "triangle", "zigzag", "circle", "v"};
+static const char *const SHAPE_NAMES[BNS_SHAPE_COUNT] = {"none", "triangle", "zigzag", "circle", "v", "s", "hourglass"};
 static QueueHandle_t rx_queue;
 
 // Runs in the Wi-Fi task: validate and hand off, nothing slow here.

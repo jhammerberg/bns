@@ -16,7 +16,7 @@ uint32_t game_take_events(game_t *game) {
 static void reset_player(struct Player *p, uint32_t now_ms) {
     *p = (struct Player){
         .health = MAX_HEALTH,
-        .mana = MAX_MANA,
+        .mana = STARTING_MANA,
         .lastCast = NULL,
         .hitMs = now_ms - 100000U, // long ago: no flash at the start
         .shownFrom = MAX_HEALTH,
@@ -26,27 +26,33 @@ static void reset_player(struct Player *p, uint32_t now_ms) {
 }
 
 uint32_t effect_impact_ms(const effect_t *effect) {
-    return effect->kind == EFFECT_FIREBALL ? FIREBALL_FLIGHT_MS : LIGHTNING_STRIKE_MS;
+    static const uint32_t times[] = {FIREBALL_FLIGHT_MS, LIGHTNING_STRIKE_MS, POISON_FLIGHT_MS, METEOR_FLIGHT_MS};
+    return times[effect->kind];
 }
 
 uint32_t effect_total_ms(const effect_t *effect) {
-    return effect->kind == EFFECT_FIREBALL ? FIREBALL_TOTAL_MS : LIGHTNING_TOTAL_MS;
+    static const uint32_t times[] = {FIREBALL_TOTAL_MS, LIGHTNING_TOTAL_MS, POISON_TOTAL_MS, METEOR_TOTAL_MS};
+    return times[effect->kind];
 }
 
 static void land(game_t *game, effect_t *effect, uint32_t now_ms) {
     struct Player *target = &game->players[1 - effect->caster];
     const int before = target->health;
-    receiveSpell(target, *effect->spell);
-    report(game, target->health == before            ? GAME_EVENT_BLOCKED
-                 : effect->kind == EFFECT_LIGHTNING ? GAME_EVENT_LIGHTNING_HIT
-                                                    : GAME_EVENT_FIREBALL_HIT);
-    target->hitMs = now_ms;
+    receiveSpell(target, *effect->spell, now_ms);
+    static const game_event_t hits[] = {GAME_EVENT_FIREBALL_HIT, GAME_EVENT_LIGHTNING_HIT,
+                                        GAME_EVENT_POISON_HIT, GAME_EVENT_METEOR_HIT};
+    report(game, effect->kind != EFFECT_POISON && target->health == before
+                     ? GAME_EVENT_BLOCKED : hits[effect->kind]);
     effect->landed = true;
 }
 
 static void launch(game_t *game, uint8_t caster, const struct Spell *spell, uint32_t now_ms) {
-    const effect_kind_t kind = spell->shape == BNS_SHAPE_ZIGZAG ? EFFECT_LIGHTNING : EFFECT_FIREBALL;
-    report(game, kind == EFFECT_LIGHTNING ? GAME_EVENT_LIGHTNING_CAST : GAME_EVENT_FIREBALL_CAST);
+    const effect_kind_t kind = spell->shape == BNS_SHAPE_ZIGZAG ? EFFECT_LIGHTNING :
+                               spell->shape == BNS_SHAPE_S ? EFFECT_POISON :
+                               spell->shape == BNS_SHAPE_HOURGLASS ? EFFECT_METEOR : EFFECT_FIREBALL;
+    static const game_event_t casts[] = {GAME_EVENT_FIREBALL_CAST, GAME_EVENT_LIGHTNING_CAST,
+                                         GAME_EVENT_POISON_CAST, GAME_EVENT_METEOR_CAST};
+    report(game, casts[kind]);
     for (int i = 0; i < MAX_EFFECTS; ++i) {
         effect_t *e = &game->effects[i];
         if (!e->active) {
@@ -60,18 +66,18 @@ static void launch(game_t *game, uint8_t caster, const struct Spell *spell, uint
             return;
         }
     }
-    // no free slot (only with silly spam): resolve at once
-    effect_t instant = {.kind = kind, .caster = caster, .spell = spell};
-    land(game, &instant, now_ms);
+    // game_cast reserves capacity before charging mana; never bypass the windup.
 }
 
 static void enter(game_t *game, game_phase_t phase, uint32_t now_ms) {
     game->phase = phase;
     game->phase_start_ms = now_ms;
     game->last_regen_ms = now_ms;
+    game->last_update_ms = now_ms;
 }
 
 void game_init(game_t *game, uint32_t now_ms) {
+    *game = (game_t){0};
     reset_player(&game->players[0], now_ms);
     reset_player(&game->players[1], now_ms);
     for (int i = 0; i < MAX_EFFECTS; ++i) {
@@ -82,15 +88,25 @@ void game_init(game_t *game, uint32_t now_ms) {
 }
 
 void game_cast(game_t *game, uint8_t wand_id, bns_shape_t shape, uint32_t now_ms) {
-    if (wand_id < 1 || wand_id > 2) {
+    if (wand_id < 1 || wand_id > 2 || !spellForShape(shape)) {
         return;
     }
+    game_tick(game, now_ms); // resolve due hits/stun expiration before accepting input
     switch (game->phase) {
     case PHASE_COUNTDOWN:
         break; // too early
     case PHASE_PLAYING: {
         const uint8_t caster = (uint8_t)(wand_id - 1);
-        const struct Spell *spell;
+        const struct Spell *spell = spellForShape(shape);
+        bool space = false;
+        for (int i = 0; i < MAX_EFFECTS; ++i) space |= !game->effects[i].active;
+        if (spell->type == ATTACK && !space) {
+            game->players[caster].lastCast = spell;
+            game->players[caster].lastCastMs = now_ms;
+            game->players[caster].lastCastFailed = true;
+            report(game, GAME_EVENT_FIZZLE);
+            break;
+        }
         const cast_result_t result = castShape(&game->players[caster], shape, now_ms, &spell);
         if (result != CAST_OK) {
             report(game, GAME_EVENT_FIZZLE);
@@ -128,30 +144,44 @@ void game_tick(game_t *game, uint32_t now_ms) {
         }
         break;
     case PHASE_PLAYING:
-        while (now_ms - game->last_regen_ms >= MANA_REGEN_MS) {
-            game->last_regen_ms += MANA_REGEN_MS;
-            regen_mana(&game->players[0]);
-            regen_mana(&game->players[1]);
-        }
-        for (int i = 0; i < MAX_EFFECTS; ++i) {
-            effect_t *e = &game->effects[i];
-            if (!e->active) {
-                continue;
+        // Walk event deadlines, not frames: a slow frame must not let healing
+        // jump ahead of an impact or allow expired shields to absorb old ticks.
+        while (game->phase == PHASE_PLAYING) {
+            uint32_t delay = game->last_regen_ms + MANA_REGEN_MS - game->last_update_ms;
+            for (int i = 0; i < 2; ++i) {
+                const uint32_t d = player_next_delay(&game->players[i], game->last_update_ms);
+                if (d < delay) delay = d;
             }
-            const uint32_t age = now_ms - e->start_ms;
-            if (!e->landed && age >= effect_impact_ms(e)) {
-                land(game, e, now_ms);
+            for (int i = 0; i < MAX_EFFECTS; ++i) {
+                const effect_t *e = &game->effects[i];
+                if (!e->active) continue;
+                const uint32_t deadline = e->start_ms + (e->landed ? effect_total_ms(e) : effect_impact_ms(e));
+                const uint32_t d = deadline - game->last_update_ms;
+                if (d < delay) delay = d;
             }
-            if (age >= effect_total_ms(e)) {
-                e->active = false;
+            if (delay > now_ms - game->last_update_ms) break;
+            const uint32_t at = game->last_update_ms + delay;
+            game->last_update_ms = at;
+            for (int i = 0; i < 2; ++i) player_tick(&game->players[i], at);
+            if (at - game->last_regen_ms >= MANA_REGEN_MS) {
+                game->last_regen_ms += MANA_REGEN_MS;
+                regen_mana(&game->players[0]);
+                regen_mana(&game->players[1]);
+            }
+            for (int i = 0; i < MAX_EFFECTS; ++i) {
+                effect_t *e = &game->effects[i];
+                if (!e->active) continue;
+                const uint32_t age = at - e->start_ms;
+                if (!e->landed && age >= effect_impact_ms(e)) land(game, e, at);
+                if (age >= effect_total_ms(e)) e->active = false;
+            }
+            for (int i = 0; i < 2; ++i) player_track_health(&game->players[i], at);
+            if (game->players[0].health <= 0 || game->players[1].health <= 0) {
+                enter(game, PHASE_OVER, at);
+                report(game, GAME_EVENT_GAME_OVER);
             }
         }
-        player_track_health(&game->players[0], now_ms);
-        player_track_health(&game->players[1], now_ms);
-        if (game->players[0].health <= 0 || game->players[1].health <= 0) {
-            enter(game, PHASE_OVER, now_ms);
-            report(game, GAME_EVENT_GAME_OVER);
-        }
+        if (game->phase == PHASE_PLAYING) game->last_update_ms = now_ms;
         break;
     case PHASE_OVER:
         break; // waits for a cast (game_cast)
@@ -173,7 +203,7 @@ static void draw_view(const game_t *game, uint32_t viewer, uint32_t now_ms) {
         draw_game(me, &game->players[1U - viewer], now_ms);     // HUD on top
         break;
     case PHASE_OVER:
-        draw_victory_screen(me->health > 0);
+        draw_victory_screen(me->health > 0 ? 1 : game->players[1U - viewer].health > 0 ? -1 : 0);
         break;
     }
 }

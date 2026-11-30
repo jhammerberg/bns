@@ -95,10 +95,17 @@ static const sprite_t SHAPE_V = {{
     "..W..",
 }};
 
+const sprite_t SPRITE_POISON = {{ ".GGG.", "G.G.G", "GGGGG", ".G.G.", "G...G" }};
+const sprite_t SPRITE_METEOR = {{ "...RY", "..RY.", ".RRR.", "RYYR.", ".RR.." }};
+static const sprite_t SHAPE_S = {{ ".WWWW", "W....", ".WWW.", "....W", "WWWW." }};
+static const sprite_t SHAPE_HOURGLASS = {{ "WWWWW", ".W.W.", "..W..", ".W.W.", "WWWWW" }};
+
 const sprite_t *const SPRITE_SHAPES[BNS_SHAPE_COUNT] = {
     [BNS_SHAPE_NONE] = NULL,
     [BNS_SHAPE_TRIANGLE] = &SHAPE_TRIANGLE,
     [BNS_SHAPE_ZIGZAG] = &SHAPE_ZIGZAG,
     [BNS_SHAPE_CIRCLE] = &SHAPE_CIRCLE,
     [BNS_SHAPE_V] = &SHAPE_V,
+    [BNS_SHAPE_S] = &SHAPE_S,
+    [BNS_SHAPE_HOURGLASS] = &SHAPE_HOURGLASS,
 };

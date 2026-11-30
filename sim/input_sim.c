@@ -1,6 +1,6 @@
 // Laptop stand-in for base/src/input.c: keys act as the two wands.
-//   1 2 3 4  player 1 draws  triangle zigzag circle V
-//   7 8 9 0  player 2 draws  triangle zigzag circle V
+//   1 2 3 4 5 6  player 1: fire lightning shield heal poison meteor
+//   7 8 9 0 - =  player 2: fire lightning shield heal poison meteor
 // With --serial, shapes also come from a real receiver XIAO's USB log
 // (sim_input_receiver_line).
 
@@ -33,7 +33,7 @@ static void push(uint8_t wand, bns_shape_t shape) {
 
 // esp/receiver logs each shape it forwards as "... wand 1 seq=20 shape=triangle"
 bool sim_input_receiver_line(const char *line) {
-    static const char *const names[BNS_SHAPE_COUNT] = {"none", "triangle", "zigzag", "circle", "v"};
+    static const char *const names[BNS_SHAPE_COUNT] = {"none", "triangle", "zigzag", "circle", "v", "s", "hourglass"};
     const char *w = strstr(line, "wand ");
     const char *sh = strstr(line, "shape=");
     unsigned wand;
@@ -52,14 +52,14 @@ bool sim_input_receiver_line(const char *line) {
 }
 
 bool sim_input_key(int key) {
-    static const char keys[] = "12347890";
+    static const char keys[] = "1234567890-=";
     static const bns_shape_t shapes[] = {BNS_SHAPE_TRIANGLE, BNS_SHAPE_ZIGZAG,
-                                         BNS_SHAPE_CIRCLE, BNS_SHAPE_V};
+                                         BNS_SHAPE_CIRCLE, BNS_SHAPE_V, BNS_SHAPE_S, BNS_SHAPE_HOURGLASS};
     for (int i = 0; keys[i]; ++i) {
         if (key != keys[i]) {
             continue;
         }
-        push(i < 4 ? 1 : 2, shapes[i % 4]);
+        push(i < 6 ? 1 : 2, shapes[i % 6]);
         return true;
     }
     return false;

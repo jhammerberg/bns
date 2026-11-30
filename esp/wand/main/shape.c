@@ -4,6 +4,7 @@
 #include <float.h>
 #include <math.h>
 #include "shape_templates.h"
+#include "geometric_templates.h"
 
 #define TRIM_MS    100 // ignore button press/release wobble at each end
 #define MIN_POINTS 10  // shorter strokes (after trimming) are rejected
@@ -110,9 +111,7 @@ bool shape_normalize_stroke(const shape_stroke_t *s, shape_point_t out[SHAPE_POI
         miny = fminf(miny, out[i].y); maxy = fmaxf(maxy, out[i].y);
     }
     float scale = fmaxf(maxx - minx, maxy - miny);
-    if (scale == 0) {
-        scale = 1;
-    }
+    if (scale < 5.0f) return false; // reject tiny button wobble, including near-straight jitter
     float cx = 0, cy = 0;
     for (int i = 0; i < SHAPE_POINTS; ++i) {
         out[i].x = (out[i].x - minx) / scale;
@@ -235,12 +234,29 @@ shape_result_t shape_classify(const shape_point_t pts[SHAPE_POINTS],
     return r;
 }
 
+shape_result_t shape_classify_builtin(const shape_point_t pts[SHAPE_POINTS], int skip_index) {
+    const shape_result_t recorded = shape_classify(pts, shape_templates, shape_template_count, skip_index);
+    shape_result_t geometric = shape_classify(pts, GEOMETRIC_TEMPLATES,
+        sizeof GEOMETRIC_TEMPLATES / sizeof GEOMETRIC_TEMPLATES[0], -1);
+    // Require a close geometric fit AND a clear advantage over recorded shapes.
+    if (geometric.distance <= GEOMETRIC_REJECT_DISTANCE &&
+        geometric.distance + GEOMETRIC_MARGIN < recorded.distance) return geometric;
+    return recorded;
+}
+
 shape_result_t shape_recognize(const shape_stroke_t *s) {
     shape_point_t pts[SHAPE_POINTS];
-    if (!shape_normalize_stroke(s, pts)) {
+    if (!shape_normalize_stroke(s, pts))
         return (shape_result_t){BNS_SHAPE_NONE, BNS_SHAPE_NONE, FLT_MAX};
+    float minx = pts[0].x, maxx = pts[0].x, miny = pts[0].y, maxy = pts[0].y;
+    for (int i = 1; i < SHAPE_POINTS; ++i) {
+        minx = fminf(minx, pts[i].x); maxx = fmaxf(maxx, pts[i].x);
+        miny = fminf(miny, pts[i].y); maxy = fmaxf(maxy, pts[i].y);
     }
-    return shape_classify(pts, shape_templates, shape_template_count, -1);
+    // Single-line gestures are no longer spells.
+    if (fminf(maxx - minx, maxy - miny) < 0.12f)
+        return (shape_result_t){BNS_SHAPE_NONE, BNS_SHAPE_NONE, FLT_MAX};
+    return shape_classify_builtin(pts, -1);
 }
 
 const char *shape_name(bns_shape_t shape) {
@@ -250,6 +266,8 @@ const char *shape_name(bns_shape_t shape) {
     case BNS_SHAPE_ZIGZAG: return "zigzag";
     case BNS_SHAPE_CIRCLE: return "circle";
     case BNS_SHAPE_V: return "v";
+    case BNS_SHAPE_S: return "s";
+    case BNS_SHAPE_HOURGLASS: return "hourglass";
     case BNS_SHAPE_COUNT: break;
     }
     return "?";

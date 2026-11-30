@@ -29,6 +29,8 @@ extern const sprite_t SPRITE_FIRE;
 extern const sprite_t SPRITE_LIGHTNING;
 extern const sprite_t SPRITE_SHIELD;
 extern const sprite_t SPRITE_HEAL;
+extern const sprite_t SPRITE_POISON;
+extern const sprite_t SPRITE_METEOR;
 
 // wand shapes (5x5, drawn tinted), indexed by bns_shape_t
 extern const sprite_t *const SPRITE_SHAPES[BNS_SHAPE_COUNT];

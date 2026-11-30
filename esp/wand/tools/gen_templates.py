@@ -104,7 +104,9 @@ def main():
     data = []
     for label, samples in strokes:
         path = stroke_path(samples)
-        if len(path) >= MIN_POINTS:
+        extent = max(max(x for x, _ in path) - min(x for x, _ in path),
+                     max(y for _, y in path) - min(y for _, y in path)) if path else 0
+        if len(path) >= MIN_POINTS and extent >= 5.0:
             data.append((label, normalize(path)))
     print(f"{len(data)} strokes:", {s: sum(l == s for l, _ in data) for s in SHAPES})
 

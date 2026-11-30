@@ -47,6 +47,9 @@ shape_result_t shape_classify(const shape_point_t pts[SHAPE_POINTS],
                               const shape_template_t *templates, int count, int skip_index);
 
 const char *shape_name(bns_shape_t shape);
+// Recorded templates plus conservative provisional S/hourglass geometry.
+// skip_index applies only to recorded templates (leave-one-out regression).
+shape_result_t shape_classify_builtin(const shape_point_t pts[SHAPE_POINTS], int skip_index);
 
 extern const shape_template_t *const shape_templates;
 extern const int shape_template_count;

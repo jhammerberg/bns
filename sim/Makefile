@@ -39,10 +39,21 @@ $(BIN): $(SIM_SRCS) $(FW_SRCS) $(HEADERS)
 	$(CC) $(CFLAGS) -o $@ $(SIM_SRCS) $(FW_SRCS)
 
 # laptop tests: display encoder, animation timing, audio mixer
-test: build/test_encode build/test_anim build/test_mixer
+test: build/test_encode build/test_anim build/test_mixer build/test_game
 	@./build/test_encode
 	@./build/test_anim
 	@./build/test_mixer
+	@./build/test_game
+
+GAME_SRCS := $(wildcard $(SRC_DIR)/game/*.c) $(SRC_DIR)/assets/sprites.c $(SRC_DIR)/assets/anim_assets.c \
+             $(SRC_DIR)/display/scene.c $(SRC_DIR)/display/spell_fx.c $(SRC_DIR)/display/hud.c $(SRC_DIR)/display/hub75_fb.c \
+             $(SRC_DIR)/display/hub75_text.c $(SRC_DIR)/display/sprite.c $(SRC_DIR)/anim/anim.c $(SRC_DIR)/anim/fx.c
+GAME_FLAGS := -std=c11 -O1 -g -Wall -Wextra -DHUB75_PANELS=2 -DGAME_COUNTDOWN=0 \
+              -I$(SRC_DIR)/game -I$(SRC_DIR)/assets -I$(SRC_DIR)/display -I$(SRC_DIR)/anim -I../common
+
+build/test_game: test_game.c $(GAME_SRCS) $(HEADERS)
+	@mkdir -p build out
+	$(CC) $(GAME_FLAGS) -fsanitize=address,undefined -o $@ test_game.c $(GAME_SRCS)
 
 build/test_mixer: test_mixer.c $(SRC_DIR)/audio/mixer.c $(SRC_DIR)/audio/mixer.h
 	@mkdir -p build

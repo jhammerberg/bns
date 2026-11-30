@@ -1,6 +1,8 @@
 /*
  * Wand: hold the draw button, draw a shape, release. The wand recognises the
  * shape (shape.c) and sends it to the receiver over ESP-NOW.
+ * Triangle=fireball, zigzag=lightning, circle=shield, V=heal,
+ * S=poison, hourglass=meteor (provisional geometric recognition).
  *
  * LED (XIAO user LED): on while drawing; after release one long blink =
  * recognised and sent, three short blinks = not recognised.

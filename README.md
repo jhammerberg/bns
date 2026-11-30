@@ -16,6 +16,8 @@ XMC4700 base driving two HUB75 panels.
   docs/       wiring diagram, bug log, display/animation/audio notes
   reference/  datasheets
 
+Game rules, spell costs, wand gestures and simulator keys: docs/game.md.
+
 Build:
 
 - sim:  just watch [2]   live in terminal, rebuilds on save; sim/out/frame.png
