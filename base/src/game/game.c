@@ -78,8 +78,13 @@ static void enter(game_t *game, game_phase_t phase, uint32_t now_ms) {
     game->last_update_ms = now_ms;
 }
 
-void game_init(game_t *game, uint32_t now_ms) {
-    *game = (game_t){0};
+static bool match_over(const game_t *game) {
+    return game->wins[0] >= MATCH_WINS_REQUIRED || game->wins[1] >= MATCH_WINS_REQUIRED;
+}
+
+static void start_round(game_t *game, uint32_t now_ms) {
+    const uint8_t wins0 = game->wins[0], wins1 = game->wins[1];
+    *game = (game_t){.wins = {wins0, wins1}};
     reset_player(&game->players[0], now_ms);
     reset_player(&game->players[1], now_ms);
     for (int i = 0; i < MAX_EFFECTS; ++i) {
@@ -87,6 +92,11 @@ void game_init(game_t *game, uint32_t now_ms) {
     }
     game->count_ticks = 0;
     enter(game, GAME_COUNTDOWN ? PHASE_COUNTDOWN : PHASE_PLAYING, now_ms);
+}
+
+void game_init(game_t *game, uint32_t now_ms) {
+    *game = (game_t){0};
+    start_round(game, now_ms);
 }
 
 void game_cast(game_t *game, uint8_t wand_id, bns_shape_t shape, bool perfect, uint32_t now_ms) {
@@ -124,7 +134,8 @@ void game_cast(game_t *game, uint8_t wand_id, bns_shape_t shape, bool perfect, u
     }
     case PHASE_OVER:
         if (now_ms - game->phase_start_ms >= RESTART_LOCKOUT_MS) {
-            game_init(game, now_ms);
+            if (match_over(game)) game_init(game, now_ms);
+            else start_round(game, now_ms);
         }
         break;
     }
@@ -182,6 +193,8 @@ void game_tick(game_t *game, uint32_t now_ms) {
             }
             for (int i = 0; i < 2; ++i) player_track_health(&game->players[i], at);
             if (game->players[0].health <= 0 || game->players[1].health <= 0) {
+                if (game->players[0].health > 0) ++game->wins[0];
+                else if (game->players[1].health > 0) ++game->wins[1];
                 enter(game, PHASE_OVER, at);
                 report(game, GAME_EVENT_GAME_OVER);
             }
@@ -201,16 +214,27 @@ static void draw_view(const game_t *game, uint32_t viewer, uint32_t now_ms) {
     case PHASE_COUNTDOWN: {
         const uint32_t elapsed = now_ms - game->phase_start_ms;
         draw_countdown_number((char)('3' - (char)(elapsed / 1000U)));
+        draw_match_score(game->wins[viewer], game->wins[1U - viewer], 45);
         break;
     }
     case PHASE_PLAYING:
         scene_draw(game, viewer, now_ms);                       // castles + spells
         draw_game(me, &game->players[1U - viewer], now_ms);     // HUD on top
+        // Between the mirrored health bars, own wins first.
+        draw_match_score(game->wins[viewer], game->wins[1U - viewer], HEALTH_SCORE_Y);
         break;
-    case PHASE_OVER:
-        draw_victory_screen(me->health > 0 ? 1 : game->players[1U - viewer].health > 0 ? -1 : 0,
-                            now_ms - game->phase_start_ms);
+    case PHASE_OVER: {
+        const int result = me->health > 0 ? 1 : game->players[1U - viewer].health > 0 ? -1 : 0;
+        const uint32_t elapsed = now_ms - game->phase_start_ms;
+        if (match_over(game)) {
+            draw_victory_screen(result, elapsed, true);
+            draw_match_score(game->wins[viewer], game->wins[1U - viewer], 45);
+        } else {
+            draw_round_result(result, elapsed, game->wins[viewer], game->wins[1U - viewer],
+                              me, &game->players[1U - viewer]);
+        }
         break;
+    }
     }
 }
 

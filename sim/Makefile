@@ -20,7 +20,7 @@ HEADERS  := $(wildcard *.h stubs/*.h $(SRC_DIR)/*.h $(SRC_DIR)/*/*.h ../common/*
 
 CC     ?= cc
 CFLAGS ?= -std=gnu11 -O1 -g -Wall
-CFLAGS += -pthread -DHUB75_PANELS=$(PANELS) -DGAME_COUNTDOWN=0 -include stubs/sim_firmware.h \
+CFLAGS += -pthread -DHUB75_PANELS=$(PANELS) -include stubs/sim_firmware.h \
           -Istubs -I. -I$(SRC_DIR) -I$(SRC_DIR)/anim -I$(SRC_DIR)/audio -I$(SRC_DIR)/assets -I$(SRC_DIR)/display -I$(SRC_DIR)/game -I../common
 
 BIN := build/bns-sim-$(PANELS)p
@@ -34,22 +34,27 @@ shot: $(BIN)
 watch:
 	@PANELS=$(PANELS) ./watch.sh
 
-$(BIN): $(SIM_SRCS) $(FW_SRCS) $(HEADERS)
+$(BIN): $(SIM_SRCS) $(FW_SRCS) $(HEADERS) Makefile
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ $(SIM_SRCS) $(FW_SRCS)
 
 # laptop tests: display encoder, animation timing, audio mixer
-test: build/test_encode build/test_anim build/test_mixer build/test_game
+test: build/test_encode build/test_anim build/test_mixer build/test_game build/test_countdown
 	@./build/test_encode
 	@./build/test_anim
 	@./build/test_mixer
 	@./build/test_game
+	@./build/test_countdown
 
 GAME_SRCS := $(wildcard $(SRC_DIR)/game/*.c) $(SRC_DIR)/assets/sprites.c $(SRC_DIR)/assets/anim_assets.c \
              $(SRC_DIR)/display/scene.c $(SRC_DIR)/display/spell_fx.c $(SRC_DIR)/display/hud.c $(SRC_DIR)/display/hub75_fb.c \
              $(SRC_DIR)/display/hub75_text.c $(SRC_DIR)/display/sprite.c $(SRC_DIR)/anim/anim.c $(SRC_DIR)/anim/fx.c
 GAME_FLAGS := -std=c11 -O1 -g -Wall -Wextra -DHUB75_PANELS=2 -DGAME_COUNTDOWN=0 \
               -I$(SRC_DIR)/game -I$(SRC_DIR)/assets -I$(SRC_DIR)/display -I$(SRC_DIR)/anim -I../common
+
+build/test_countdown: test_countdown.c $(GAME_SRCS) $(HEADERS) Makefile
+	@mkdir -p build
+	$(CC) $(filter-out -DGAME_COUNTDOWN=0,$(GAME_FLAGS)) -fsanitize=address,undefined -o $@ test_countdown.c $(GAME_SRCS)
 
 build/test_game: test_game.c $(GAME_SRCS) $(HEADERS)
 	@mkdir -p build out

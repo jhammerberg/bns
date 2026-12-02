@@ -1,8 +1,8 @@
 // In-game HUD and game screens. Pixels come from assets/sprites.c.
 //
 // Layout of each 64x64 panel:
-//   rows  1-4   health: heart + player bar | connector | enemy bar + skull.
-//               One continuous bar; each side drains toward the middle.
+//   rows  0-4   health: heart + player bar | match score | enemy bar + skull.
+//               Equal-width bars drain toward the score in the middle.
 //   rows  6-10  mana: icon, 10 segments (one per mana point), point count
 //   rows 12-50  play area (free for game effects)
 //   rows 52-56 / 58-62: six spell symbols / their gesture hints
@@ -18,13 +18,14 @@
 #define HUD_ICON_X    1
 #define HUD_BAR_X     (HUD_ICON_X + HUD_ICON_SIZE + 1)
 
-// health: player half, 2-pixel white connector, enemy half (mirror image)
+// health: mirrored bars with room for a 3x5 score and padding in the center
 #define HEALTH_Y          1
 #define HEALTH_BAR_HEIGHT 3
-#define CONNECTOR_WIDTH   2
-#define CONNECTOR_X       ((int)HUB75_WIDTH / 2 - CONNECTOR_WIDTH / 2) // 31-32
-#define HALF_BAR_WIDTH    (CONNECTOR_X - HUD_BAR_X)                      // 24
-#define ENEMY_BAR_X       (CONNECTOR_X + CONNECTOR_WIDTH)
+#define HEALTH_SCORE_WIDTH 14
+#define HEALTH_SCORE_X    ((int)HUB75_WIDTH / 2 - HEALTH_SCORE_WIDTH / 2) // 25
+#define HEALTH_SCORE_Y    0
+#define HALF_BAR_WIDTH    (HEALTH_SCORE_X - HUD_BAR_X) // 18 pixels per player
+#define ENEMY_BAR_X       (HEALTH_SCORE_X + HEALTH_SCORE_WIDTH)
 #define ENEMY_ICON_X      ((int)HUB75_WIDTH - 1 - HUD_ICON_SIZE)
 
 // mana: MANA_POINTS segments, each MANA_PER_POINT mana, then the point count
@@ -41,8 +42,8 @@
 #define SPELL_SYMBOL_SIZE 5
 #define SPELL_ROW_Y       52
 #define SPELL_SHAPE_Y     58
-#define SPELL_ROW_X       2
 #define SPELL_SPACING     10
+#define SPELL_COST_OFFSET (SPELL_SYMBOL_SIZE + 1)
 
 // free space between the status rows and the spell row
 #define PLAY_AREA_Y      (MANA_NUMBER_Y + 5 + 1)
@@ -55,7 +56,11 @@ void draw_opponent_health_bar(int health);
 // spell symbols + shapes; a shape is white if affordable, red if not
 void draw_spell_row(const struct Player *player);
 
-void draw_victory_screen(int result, uint32_t elapsed_ms); // positive = won, negative = lost, zero = draw
+void draw_victory_screen(int result, uint32_t elapsed_ms, bool match_over); // positive = won, negative = lost, zero = draw
+void draw_round_result(int result, uint32_t elapsed_ms, uint8_t wins,
+                       uint8_t opponent_wins, const struct Player *player,
+                       const struct Player *opponent);
+void draw_match_score(uint8_t wins, uint8_t opponent_wins, int y);
 void draw_countdown_number(char num);
 
 // in-game HUD (health, mana, spell row) for `player`, with `opponent` as the

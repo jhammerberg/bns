@@ -23,7 +23,6 @@ void draw_health_bar(int health) {
     sprite_draw(&SPRITE_HEART, HUD_ICON_X, HEALTH_Y);
     draw_bar(HUD_BAR_X, HEALTH_Y, HALF_BAR_WIDTH, HEALTH_BAR_HEIGHT,
              health, MAX_HEALTH, HUB75_RED, false);
-    hub75_fill_rect(CONNECTOR_X, HEALTH_Y, CONNECTOR_WIDTH, HEALTH_BAR_HEIGHT, HUB75_WHITE);
 }
 
 void draw_opponent_health_bar(int health) {
@@ -65,9 +64,12 @@ void draw_mana_bar(int mana) {
 }
 
 void draw_spell_row(const struct Player *player) {
+    // Center the whole row, including the one-pixel cost gauges on the right.
+    const int row_width = ((int)NUM_SPELLS - 1) * SPELL_SPACING + SPELL_COST_OFFSET + 1;
+    const int row_x = ((int)HUB75_WIDTH - row_width) / 2;
     hub75_fill_rect(0, SPELL_ROW_Y - 1, HUB75_WIDTH, HUB75_HEIGHT - SPELL_ROW_Y + 1, HUB75_BLACK);
     for (size_t i = 0; i < NUM_SPELLS; i++) {
-        const int x = SPELL_ROW_X + (int)i * SPELL_SPACING;
+        const int x = row_x + (int)i * SPELL_SPACING;
         const struct Spell *spell = &SPELLS[i];
         sprite_draw(spell->symbol, x, SPELL_ROW_Y);
         const bool available = player->mana >= spell->manaCost &&
@@ -75,14 +77,14 @@ void draw_spell_row(const struct Player *player) {
         const hub75_color_t color = player->stunned ? HUB75_MAGENTA : available ? HUB75_WHITE : HUB75_RED;
         sprite_draw_tinted(SPRITE_SHAPES[spell->shape], x, SPELL_SHAPE_Y, color);
         // A short cost gauge: one pixel per half displayed mana (Meteor = 10).
-        hub75_fill_rect(x + 6, SPELL_ROW_Y + 10 - spell->manaCost / 5,
+        hub75_fill_rect(x + SPELL_COST_OFFSET, SPELL_ROW_Y + 10 - spell->manaCost / 5,
                         1, spell->manaCost / 5, HUB75_BLUE);
     }
 }
 
 // Reuse the castle pixels in flash. Falling columns and particles are computed
 // from elapsed time, with no extra animation frames or persistent state.
-static void end_castle(bool fallen, uint32_t elapsed) {
+static void end_castle(bool fallen, uint32_t elapsed, int brightness) {
     const anim_sprite_t *castle = &ANIM_CASTLE;
     const uint8_t *pixels = ANIM_CASTLE_IDLE->frames[0];
     for (int col = 0; col < castle->width; ++col) {
@@ -100,21 +102,90 @@ static void end_castle(bool fallen, uint32_t elapsed) {
                 y = floor;
                 color = HUB75_RGB(5 + col % 3, 5 + col % 3, 6 + col % 3);
             }
+            color = HUB75_RGB(((color >> 8) & 15) * brightness / 15,
+                              ((color >> 4) & 15) * brightness / 15,
+                              (color & 15) * brightness / 15);
             hub75_set_pixel(17 + col, y, color);
         }
     }
 }
 
-void draw_victory_screen(int result, uint32_t elapsed_ms) {
+void draw_match_score(uint8_t wins, uint8_t opponent_wins, int y) {
+    const char score[] = {(char)('0' + wins), '-', (char)('0' + opponent_wins), 0};
+    hub75_draw_text_small(score, 26, y, HUB75_WHITE, HUB75_BLACK);
+}
+
+// The actual point is awarded in game_tick; only its display waits for arrival.
+void draw_round_result(int result, uint32_t elapsed_ms, uint8_t wins,
+                       uint8_t opponent_wins, const struct Player *player,
+                       const struct Player *opponent) {
+    enum { SPARK_START_MS = 250, POINT_MS = 1050, POP_END_MS = 1500 };
     const hub75_color_t gold = HUB75_RGB(15, 11, 2);
     const hub75_color_t accent = result > 0 ? gold : result < 0 ? HUB75_RGB(13, 4, 3) : HUB75_CYAN;
-    hub75_draw_text(result > 0 ? "VICTORY" : result < 0 ? "DEFEAT" : "DRAW",
-                    result > 0 ? 11 : result < 0 ? 14 : 20, 4, accent, HUB75_BLACK);
-    hub75_fill_rect(10, 14, 44, 1, accent);
-    hub75_fill_rect(12, 44, 40, 2, HUB75_RGB(3, 3, 4));
-    end_castle(result < 0, elapsed_ms);
+    uint8_t shown_wins = wins, shown_opponent = opponent_wins;
+    if (elapsed_ms < POINT_MS) {
+        if (result > 0 && shown_wins) --shown_wins;
+        if (result < 0 && shown_opponent) --shown_opponent;
+    }
+    draw_health_bar(player->health);
+    draw_opponent_health_bar(opponent->health);
+    draw_match_score(shown_wins, shown_opponent, HEALTH_SCORE_Y);
 
-    if (result > 0) {
+    // Losing castles fade briefly, then recover intact for the next round.
+    int brightness = 15;
+    if (result < 0 && elapsed_ms < POP_END_MS) {
+        const uint32_t fade = elapsed_ms < 500U ? elapsed_ms :
+                              elapsed_ms < 1000U ? 500U : 1500U - elapsed_ms;
+        brightness -= (int)(fade * 10U / 500U);
+    }
+    end_castle(false, 0, brightness);
+    if (result > 0 && elapsed_ms >= SPARK_START_MS && elapsed_ms < POINT_MS) {
+        const int travel = (int)(elapsed_ms - SPARK_START_MS);
+        // Trail follows the spark from the castle roof into the left score.
+        for (int i = 4; i >= 0; --i) {
+            int t = travel - i * 45;
+            if (t < 0) continue;
+            const int x = 31 - 4 * t / (POINT_MS - SPARK_START_MS);
+            const int y = 24 - 22 * t / (POINT_MS - SPARK_START_MS);
+            hub75_set_pixel(x, y, i == 0 ? HUB75_WHITE : HUB75_RGB(15 - i * 2, 10 - i * 2, 0));
+            if (i == 0) {
+                hub75_set_pixel(x - 1, y, gold);
+                hub75_set_pixel(x + 1, y, gold);
+                hub75_set_pixel(x, y - 1, gold);
+                hub75_set_pixel(x, y + 1, gold);
+            }
+        }
+    }
+    // Both panels highlight the same earned point, on their respective side.
+    if (result != 0 && elapsed_ms >= POINT_MS && elapsed_ms < POP_END_MS) {
+        const int x = result > 0 ? 25 : 33;
+        hub75_fill_rect(x, 0, 6, 8, HUB75_BLACK);
+        hub75_draw_char((char)('0' + (result > 0 ? wins : opponent_wins)), x, 0, gold, HUB75_BLACK);
+        // The large font's spacing column overlaps the separator's first pixel.
+        hub75_fill_rect(30, 2, 3, 1, HUB75_WHITE);
+    }
+    hub75_draw_text_small(result > 0 ? "ROUND WON" : result < 0 ? "ROUND LOST" : "DRAW",
+                         result > 0 ? 14 : result < 0 ? 12 : 24, 45, accent, HUB75_BLACK);
+    if (elapsed_ms >= RESTART_LOCKOUT_MS) {
+        hub75_draw_text_small("Cast for", 16, 51, HUB75_WHITE, HUB75_BLACK);
+        hub75_draw_text_small("next round", 12, 57, HUB75_WHITE, HUB75_BLACK);
+    }
+}
+void draw_victory_screen(int result, uint32_t elapsed_ms, bool match_over) {
+    const hub75_color_t gold = HUB75_RGB(15, 11, 2);
+    const hub75_color_t accent = result > 0 ? gold : result < 0 ? HUB75_RGB(13, 4, 3) : HUB75_CYAN;
+    const char *title = result == 0 ? "DRAW" : match_over ?
+                        (result > 0 ? "VICTORY" : "DEFEAT") :
+                        (result > 0 ? "ROUND WON" : "ROUND LOST");
+    const int title_x = result == 0 ? 20 : match_over ? (result > 0 ? 11 : 14) : (result > 0 ? 5 : 2);
+    hub75_draw_text(title, title_x, 4, accent, HUB75_BLACK);
+    hub75_fill_rect(10, 14, 44, 1, accent);
+    if (match_over) {
+        hub75_fill_rect(12, 44, 40, 1, HUB75_RGB(3, 3, 4));
+        end_castle(result < 0, elapsed_ms, 15);
+    }
+
+    if (match_over && result > 0) {
         // Raise a gold pennant, then keep its tip fluttering.
         const uint32_t rise = elapsed_ms < 1000U ? elapsed_ms : 1000U;
         const int flag_y = 27 - (int)(rise * 10U / 1000U);
@@ -129,7 +200,7 @@ void draw_victory_screen(int result, uint32_t elapsed_ms) {
             hub75_set_pixel(x, y, phase < 1100U ? gold : HUB75_RGB(5, 3, 0));
             if (phase < 180U) hub75_set_pixel(x + 1, y, HUB75_WHITE);
         }
-    } else if (result < 0 && elapsed_ms > 450U) {
+    } else if (match_over && result < 0 && elapsed_ms > 450U) {
         // Small smoke puffs rise from the ruins without touching the title.
         for (uint32_t i = 0; i < 6; ++i) {
             const uint32_t age = (elapsed_ms - 450U + i * 217U) % 1800U;
@@ -140,8 +211,8 @@ void draw_victory_screen(int result, uint32_t elapsed_ms) {
         }
     }
     if (elapsed_ms >= RESTART_LOCKOUT_MS) {
-        hub75_draw_text_small("Cast to", 18, 51, HUB75_WHITE, HUB75_BLACK);
-        hub75_draw_text_small("play again", 12, 57, HUB75_WHITE, HUB75_BLACK);
+        hub75_draw_text_small("Cast for", 16, 51, HUB75_WHITE, HUB75_BLACK);
+        hub75_draw_text_small(match_over ? "new match" : "next round", match_over ? 14 : 12, 57, HUB75_WHITE, HUB75_BLACK);
     }
 }
 

@@ -11,8 +11,8 @@
 #include <stdint.h>
 #include "player.h"
 
-// 3-2-1 countdown before each game. The simulator builds with
-// -DGAME_COUNTDOWN=0 so edits show up immediately.
+// 3-2-1 countdown before every round, on hardware and in the simulator.
+// Combat-only tests use -DGAME_COUNTDOWN=0 to isolate combat timing.
 #ifndef GAME_COUNTDOWN
 #define GAME_COUNTDOWN 1
 #endif
@@ -20,6 +20,7 @@
 #define COUNTDOWN_MS       3000
 #define MANA_REGEN_MS      1000 // +MANA_REGEN_RATE mana this often
 #define RESTART_LOCKOUT_MS 2000 // game-over screen ignores casts this long
+#define MATCH_WINS_REQUIRED 2
 
 typedef enum {
     PHASE_COUNTDOWN,
@@ -80,6 +81,7 @@ typedef enum {
 
 typedef struct {
     game_phase_t phase;
+    uint8_t wins[2]; // round wins in the current best-of-three match; draws do not count
     uint32_t phase_start_ms;
     uint32_t last_regen_ms;
     uint32_t last_update_ms; // cursor for chronological impacts/status ticks
@@ -93,12 +95,12 @@ typedef struct {
 uint32_t effect_impact_ms(const effect_t *effect);
 uint32_t effect_total_ms(const effect_t *effect);
 
-// start a new round (countdown first, unless GAME_COUNTDOWN is 0)
+// start a new match at 0-0 (countdown first, unless GAME_COUNTDOWN is 0)
 void game_init(game_t *game, uint32_t now_ms);
 
 // wand `wand_id` (1 or 2) drew `shape`. During play this casts, 10% stronger
 // if `perfect` (a near-perfect gesture); on the game-over screen it starts the
-// next round.
+// next round, or a new match once either player has two wins.
 void game_cast(game_t *game, uint8_t wand_id, bns_shape_t shape, bool perfect, uint32_t now_ms);
 
 // Advance countdown, impacts, status effects and mana chronologically; check end of game.

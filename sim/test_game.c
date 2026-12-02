@@ -261,9 +261,65 @@ static void perfect_boost(void) {
     assert(!(game_take_events(&g) & (1UL << GAME_EVENT_PERFECT)) && g.players[0].perfectMs != 1300);
 }
 
+static void best_of_three(void) {
+    // Both players can sweep or win a deciding third round. Draws at 1-0
+    // preserve the score, and each restart must clear combat state.
+    for (int winner = 0; winner < 2; ++winner) for (int split = 0; split < 2; ++split) {
+        game_t g = fresh(0);
+        uint32_t now = 0;
+        assert(!g.wins[0] && !g.wins[1]);
+        const int outcomes[] = {winner, -1, split ? 1 - winner : winner, winner};
+        const int rounds = split ? 4 : 3;
+        for (int r = 0; r < rounds; ++r) {
+            const int victor = outcomes[r];
+            if (victor < 0) {
+                g.players[0].health = g.players[1].health = 10;
+                game_cast(&g, 1, BNS_SHAPE_V, false, now);
+                game_cast(&g, 2, BNS_SHAPE_V, false, now);
+            } else {
+                g.players[1 - victor].health = 10;
+                game_cast(&g, (uint8_t)(victor + 1), BNS_SHAPE_V, false, now);
+            }
+            now += FIREBALL_FLIGHT_MS;
+            game_tick(&g, now);
+            assert(g.phase == PHASE_OVER);
+            assert(g.wins[winner] == (r == rounds - 1 ? 2 : 1));
+            assert(g.wins[1 - winner] == (split && r >= 2 ? 1 : 0));
+            const uint8_t w0 = g.wins[0], w1 = g.wins[1];
+            game_tick(&g, now + 100);
+            assert(g.wins[0] == w0 && g.wins[1] == w1); // only award once
+            if (winner == 0 && split) {
+                snapshot(&g, now + 180, r == rounds - 1 ?
+                         "out/match-early.png" : "out/round-early.png");
+                snapshot(&g, now + 600, r == rounds - 1 ?
+                         "out/match-middle.png" : "out/round-middle.png");
+                snapshot(&g, now + 1200, r == rounds - 1 ?
+                         "out/match-pop.png" : "out/round-pop.png");
+                snapshot(&g, now + RESTART_LOCKOUT_MS, r == rounds - 1 ?
+                         "out/match-victory.png" : "out/round-result.png");
+            }
+            game_cast(&g, 2, BNS_SHAPE_V, false, now + RESTART_LOCKOUT_MS - 1);
+            assert(g.phase == PHASE_OVER);
+            now += RESTART_LOCKOUT_MS;
+            game_cast(&g, 1, BNS_SHAPE_V, false, now);
+            assert(g.phase == PHASE_PLAYING);
+            assert(g.wins[0] == (r == rounds - 1 ? 0 : w0));
+            assert(g.wins[1] == (r == rounds - 1 ? 0 : w1));
+            for (int p = 0; p < 2; ++p) {
+                assert(g.players[p].health == MAX_HEALTH && g.players[p].mana == STARTING_MANA);
+                assert(!g.players[p].poisonTicks && !g.players[p].healTicks && !g.players[p].stunned);
+            }
+            for (int i = 0; i < MAX_EFFECTS; ++i) assert(!g.effects[i].active);
+            if (winner == 0 && split && r == 0)
+                snapshot(&g, now, "out/live-score.png");
+        }
+    }
+}
+
 int main(void) {
     fire_and_shield(); stun(); poison_and_heal(); meteor_and_reset(); scheduling(); interactions();
     perfect_boost();
+    best_of_three();
     puts("PASS: combat timing, shields, stun, DOT, cleanse/heal, meteor, reset, wraparound, frame independence, perfect boost");
     return 0;
 }

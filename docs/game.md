@@ -3,8 +3,21 @@ Game and spells
 
 Two players start each round at 100 health and 5 displayed mana. Maximum mana
 is 10; regeneration is 0.5 per second. Internally, one displayed mana is 10 units.
-The board counts down for three seconds. At zero health the round ends; after
-two seconds either player can cast to restart. Simultaneous lethal hits draw.
+The board and simulator count down 3-2-1 before every round, including replays
+after draws and the first round of a new match. Casts are ignored during the
+countdown. At zero health the round ends; after
+two seconds either player can cast to start the next round. Matches are best
+two out of three: the first player to win two rounds wins the match. Round wins
+carry over while health, mana, spells, and status effects reset each round.
+Simultaneous lethal hits draw and award no wins; replay the round. The result
+and countdown screens show the score with your wins first. During play, the
+same score sits between the two health bars. After a round, a gold spark travels
+from the winning castle into its score. At 1.05 seconds the displayed point
+increments and briefly enlarges on both panels. The losing castle briefly dims
+and recovers intact. Draws leave the score unchanged. Match results keep the flag and gold celebration for
+the winner and the collapsing castle and smoke for the loser. Only the match
+winner gets the VICTORY title. After a match, either player can cast after the
+same two-second delay to start a new match at 0-0.
 
 | Spell | Gesture | Mana | Effect |
 | --- | --- | ---: | --- |
