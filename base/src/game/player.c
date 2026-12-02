@@ -39,7 +39,7 @@ cast_result_t castSpell(struct Player *p, struct Spell spell, bool boosted, uint
     if (spell.type == SHIELD) {
         p->shieldActive = true;
         p->shieldHealth = spell_boost(spell.shieldHealth, boosted);
-        p->shieldUntil = now + 3000U;
+        p->shieldUntil = now + 5000U;
     } else if (spell.type == HEAL) {
         p->poisonTicks = 0;
         p->healTicks = HEAL_PULSES; // recasts refresh

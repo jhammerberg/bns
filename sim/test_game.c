@@ -43,7 +43,8 @@ static void fire_and_shield(void) {
     game_cast(&g, 2, BNS_SHAPE_CIRCLE, false, 600); // reactive shield
     game_tick(&g, 700);
     assert(g.players[1].health == 100 && g.players[1].shieldHealth == 10);
-    game_tick(&g, 3600); assert(!g.players[1].shieldActive);
+    game_tick(&g, 5599); assert(g.players[1].shieldActive);
+    game_tick(&g, 5600); assert(!g.players[1].shieldActive);
 }
 
 static void stun(void) {
@@ -87,7 +88,7 @@ static void poison_and_heal(void) {
     g = fresh(0);
     game_cast(&g, 2, BNS_SHAPE_CIRCLE, false, 0);
     game_cast(&g, 1, BNS_SHAPE_S, false, 0);
-    game_tick(&g, 6500); assert(g.players[1].health == 84); // two ticks absorbed before expiry
+    game_tick(&g, 6500); assert(g.players[1].health == 92); // four ticks absorbed before expiry
 
     g = fresh(0);
     g.players[1].health = 50;
@@ -126,18 +127,18 @@ static void meteor_and_reset(void) {
     assert(g.players[0].mana == 0);
     game_tick(&g, 1700); snapshot(&g, 1700, "out/meteor-warning.png");
     game_tick(&g, 1999); assert(g.players[1].health == 100);
-    game_tick(&g, 2000); assert(g.players[1].health == 65);
+    game_tick(&g, 2000); assert(g.players[1].health == 60);
     snapshot(&g, 2050, "out/meteor-impact.png");
 
     g = fresh(0);
     game_cast(&g, 1, BNS_SHAPE_HOURGLASS, false, 0);
     game_cast(&g, 2, BNS_SHAPE_CIRCLE, false, 1500);
-    game_tick(&g, 2000); assert(g.players[1].health == 85 && !g.players[1].shieldActive);
+    game_tick(&g, 2000); assert(g.players[1].health == 80 && !g.players[1].shieldActive);
 
     g = fresh(0);
     game_cast(&g, 2, BNS_SHAPE_CIRCLE, false, 0);
-    game_cast(&g, 1, BNS_SHAPE_HOURGLASS, false, 1001);
-    game_tick(&g, 3001); assert(g.players[1].health == 65); // shield expires first
+    game_cast(&g, 1, BNS_SHAPE_HOURGLASS, false, 3000);
+    game_tick(&g, 5000); assert(g.players[1].health == 60); // expiration precedes simultaneous impact
 
     g = fresh(0);
     g.players[1].health = 30;
@@ -221,8 +222,8 @@ static void perfect_boost(void) {
     game_tick(&g, 450); assert(g.players[1].health == 78 && g.players[1].stunned);
 
     g = fresh(0);
-    game_cast(&g, 1, BNS_SHAPE_HOURGLASS, true, 0); // meteor 35 -> 39
-    game_tick(&g, 2000); assert(g.players[1].health == 61);
+    game_cast(&g, 1, BNS_SHAPE_HOURGLASS, true, 0); // meteor 40 -> 44
+    game_tick(&g, 2000); assert(g.players[1].health == 56);
 
     g = fresh(0);
     game_cast(&g, 2, BNS_SHAPE_CIRCLE, true, 0); // shield 20 -> 22

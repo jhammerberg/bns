@@ -23,10 +23,10 @@ same two-second delay to start a new match at 0-0.
 | --- | --- | ---: | --- |
 | Fireball | V | 2 | Hits after 700 ms for 10 damage. |
 | Lightning | Zigzag | 3.5 | Hits after 450 ms for 20 damage. Any health damage stuns casting for 1 second. Fully shielding the hit prevents stun. |
-| Shield | Circle | 2 | Absorbs 20 damage, expires after 3 seconds, and cannot be stacked or refreshed while active. Excess damage reaches health. |
+| Shield | Circle | 2 | Absorbs 20 damage, expires after 5 seconds, and cannot be stacked or refreshed while active. Excess damage reaches health. |
 | Heal / Cleanse | Triangle | 3 | Removes poison immediately, then heals 5 health every 750 ms, four times. Health damage interrupts remaining healing. Recasting refreshes, not stacks, healing. |
 | Poison | S | 3 | Arrives after 500 ms; deals 4 damage each second for 6 seconds. Shields absorb individual ticks but do not remove poison. |
-| Meteor | Hourglass | 5 | A visible 2-second windup, then 35 damage. Shields absorb damage normally. |
+| Meteor | Hourglass | 5 | A visible 2-second windup, then 40 damage. Shields absorb damage normally. |
 
 Poison refreshes its remaining tick count without adding damage per
 tick or postponing the next tick. Lightning refreshes the one-second stun; it
@@ -36,7 +36,7 @@ revive a player. Damage-over-time stops when the round ends.
 
 **Perfect gestures.** A gesture drawn very close to its template casts a
 boosted spell: +10%, rounded half up, at the same mana cost. Fireball 11,
-lightning 22, meteor 39, shield 22 absorption, heal 22 total (6, 6, 5, 5),
+lightning 22, meteor 44, shield 22 absorption, heal 22 total (6, 6, 5, 5),
 poison 26 total (5, 5, then 4 per tick). The wand decides: a match is "perfect"
 when its recognizer distance is under a per-shape threshold in
 `wand/src/shape.c`, set at about the closest 20% of the recorded gestures

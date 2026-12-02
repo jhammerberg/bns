@@ -34,7 +34,7 @@ const struct Spell SPELLS[] = {
         .symbol = &SPRITE_HEAL
     },
     { ATTACK, 30, 0, 0, BNS_SHAPE_S, &SPRITE_POISON },
-    { ATTACK, 50, -35, 0, BNS_SHAPE_HOURGLASS, &SPRITE_METEOR }
+    { ATTACK, 50, -40, 0, BNS_SHAPE_HOURGLASS, &SPRITE_METEOR }
 };
 
 const size_t NUM_SPELLS = sizeof(SPELLS) / sizeof(SPELLS[0]);
