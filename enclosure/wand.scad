@@ -11,14 +11,16 @@ xmc  = [52.08, 14.11, 13.04];  // KIT_XMC14_2GO, USB toward the bank
 xiao = [22.54, 17.73, 14.79];  // antenna toward the tip
 imu  = [20.58, 12.29, 11.19];  // in the tip
 // ---- ESTIMATED: USB-A to USB-C adapter (Pastall), from its photo: body 15 x 14.6 x 8
-link      = [16.5, 15.2, 8.5];  // bank face -> XMC face (1.5 mm spare), widest, tallest
+link      = [18, 16, 9.6];      // space kept: bank face -> XMC face, widest, tallest (or port off centre)
+// The XMC floats: foam takes up the slack in front of, beside, under and over it
+slack     = [4.5, 1.6, 1.6];   // along (it can sit this much nearer the bank), each side, upward
 // ---- MEASURED: 6 x 6 mm breadboard buttons. Only the printed caps depend on the height
 btn_h     = 6.66;              // base -> top of the plunger
 btn_d     = 3.24;              // plunger
-btn_sq    = 6.4;               // body (6.0 measured), and room
+btn_sq    = 6.2;               // body (6.0 measured), and room
 btn_tall  = 3.6;               // body height (usual for 6 x 6, not measured)
 legs      = [5.6, 8.2];        // along, across: bent into holes 5.08 x 7.62 apart
-// protoboard: 4 x 10 holes of 2.54 mm (10 x 26 mm), 1.6 thick, one 2.7 mm hole in the middle
+// protoboard: 4 x 11 holes of 2.54 mm, cut through the end columns (10 x 26 mm), 1.6 thick, one 2.7 mm hole in the middle
 btn_board = 10.0; btn_thick = 1.6;
 btn_under = 1.6;               // solder joints and wires below it
 // ---- THREADED INSERTS: standard brass M2.5 x 4 everywhere, melted or pressed in.
@@ -112,8 +114,8 @@ module trays() intersection() {
   inside(1);
   union() {
     pocket(x_xiao, xiao, 6);
-    for (s = [-1, 1]) box(x_xmc + 6, s*(xmc[1]/2 + fit + 0.6), floor_z - 0.5, xmc[0] - 6, 1.2, rail + 0.5);
-    for (s = [-1, 1]) box(x_xmc + xmc[0] + fit, s*(xmc[1]/2 - 1.5), floor_z - 0.5, 1.2, 4, 12);   // takes the plug's push
+    for (s = [-1, 1]) box(x_xmc + 6, s*(xmc[1]/2 + fit + slack[1] + 0.6), floor_z - 0.5, xmc[0] - 6, 1.2, rail + 0.5);
+    for (s = [-1, 1]) box(x_xmc + xmc[0] + fit, s*(xmc[1]/2 - 3), floor_z - 0.5, 1.2, 5, 11.9);   // takes the plug's push
     for (s = [-1, 1]) box(x_link - 0.2, s*(in_w/2 - 0.9), floor_z - 0.5, 1.5, 2.2, in_h/2);           // bank stop
   }
 }
@@ -121,7 +123,7 @@ module ribs() intersection() {
   inside(1);
   union() {
     box(x_xiao + xiao[0]*0.3, 0, floor_z + xiao[2] + 0.5, 2, 8, in_h);
-    box(x_xmc + xmc[0] - 8, 0, floor_z + xmc[2] + 0.5, 2, 8, in_h);
+    box(x_xmc + xmc[0] - 8, 0, floor_z + xmc[2] + 0.5 + slack[2], 2, 8, in_h);
   }
 }
 module bottom() { half(false); trays(); tongue(0); }
@@ -146,7 +148,7 @@ module parts() {
   e = 0.02;
   box(x_bank, 0, -bank[2]/2, bank[0], bank[1], bank[2]);
   box(x_link, 0, -link[2]/2, link[0], link[1], link[2]);
-  box(x_xmc, 0, floor_z + e, xmc[0], xmc[1], xmc[2]);
+  for (dx = [0, -slack[0]], dy = [-slack[1], 0, slack[1]], dz = [0, slack[2]]) translate([dx, dy, dz]) box(x_xmc, 0, floor_z + e, xmc[0], xmc[1], xmc[2]);
   box(x_xiao, 0, floor_z + e, xiao[0], xiao[1], xiao[2]);
   strip();
 }
@@ -162,7 +164,7 @@ module strip() {
   }
   translate([btn_mid, 0, face_z - btn_thick - 1.55]) cylinder(d = 4.7, h = 1.5);
 }
-module rest() { box(x_link, 0, -link[2]/2, link[0], link[1], link[2]); box(x_bank, 0, -bank[2]/2, bank[0], bank[1], bank[2]); box(x_xmc, 0, floor_z, xmc[0], xmc[1], xmc[2]); }
+module rest() { box(x_link, 0, -link[2]/2, link[0], link[1], link[2]); box(x_bank, 0, -bank[2]/2, bank[0], bank[1], bank[2]); for (dx = [0, -slack[0]], dy = [-slack[1], slack[1]], dz = [0, slack[2]]) translate([dx, dy, dz]) box(x_xmc, 0, floor_z, xmc[0], xmc[1], xmc[2]); }
 module caps() for (k = [0, 1]) translate([x_btn + k*btn_pitch, 0, 0]) btn_cap();
 module buttons_vs_rest() { intersection() { strip(); rest(); } intersection() { caps(); union() { bottom(); top(); strip(); rest(); } } }
 if (part == "bottom") translate([0, 0, out_h/2]) bottom();

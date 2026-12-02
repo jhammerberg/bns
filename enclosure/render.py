@@ -25,7 +25,7 @@ glass = material("obsidian", (0.004, 0.004, 0.006), 0.13, 0.3)
 floor = material("floor", (0.22, 0.21, 0.20), 0.7, 0.0)
 board = material("board", (0.02, 0.28, 0.10), 0.5, 0.0)
 objs = {}
-for n in ("bottom", "top", "cap", "collar", "shaft", "tip", "pin"):
+for n in ("bottom", "top", "cap", "collar", "shaft", "tip"):
     bpy.ops.wm.stl_import(filepath=os.path.join(BUILD, f"place-{n}.stl"))
     o = objs[n] = bpy.context.selected_objects[0]
     o.scale = (S, S, S)
@@ -98,7 +98,7 @@ shot("clay", (2.05, -4.6, 2.3), (2.05, 0, 0), 38, (1700, 520))
 shot("clay-tip", (3.95, -1.5, 1.15), (3.75, 0, 0), 42, (1500, 700))
 for o in objs.values():
     o.data.materials[0] = glass
-for n, dx in (("cap", -0.35), ("collar", 0.45), ("pin", 0.72), ("shaft", 0.95), ("tip", 1.3)):
+for n, dx in (("cap", -0.35), ("collar", 0.45), ("shaft", 0.95), ("tip", 1.3)):
     objs[n].location.x += dx
 objs["top"].location.y += 0.75
 objs["top"].rotation_euler.x = math.pi

@@ -25,6 +25,11 @@ PROFILE = [(0, 16.2), (8, 15.2), (15, 14.0), (22, 14.4), (30, 14.2), (36, 14.6),
 FACES = 7                   # long faces of the blade
 MIN_HANDLE_WALL, MIN_TIP_WALL = 1.7, 1.8
 PIN_D, PIN_LEN, WIRE_D, SLACK = 12.0, 26.0, 6.4, 0.4
+LOCK_LEN, HEAD_D = 8.0, 4.5  # the two lock screws: M2.5 x 8 hex socket
+# MEASURED: the bank's USB-A port sits this far off its middle (5.95 under it, 11.38 over it); it goes DOWN
+PORT = 5.95 + (22.3 - 5.95 - 11.38) / 2 - 22.3 / 2
+XMC_TALL = 10.04            # XMC with its pins trimmed 3 mm (13.04 before), pin ends -> top of its USB
+ADAPTER = (15.0, 14.6, 8.0) # estimated
 SPIGOT = 8.0                # shaft reaches this far into the tip and holds the IMU in
 
 
@@ -226,16 +231,16 @@ def main():
     # tip: closed block, IMU slides in from behind
     bay = box(tip - 1, bay1, z.iw + 2 * SLACK, z.ih + 2 * SLACK)
     tip_block = (outer ^ box(tip, end + 20, 80, 80)) - bay
-    # locks: insert in the outer part, set screw bears on the part inside it
+    # locks: insert in the outer part, the screw's end bears on the part inside it
     tip_floor, tx = z.iw / 2 + SLACK + 1.0, tip + SPIGOT / 2
     tip_lock = rod_y(tx, z.screw, z.iw / 2 - 1.2, 25) + rod_y(tx, z.ins_d, tip_floor, 25)
     dimple = rod_y(tx, z.screw, z.iw / 2 - 1.0, 25)
     imu = box(bay0 + SLACK, bay1 - SLACK, z.iw, z.ih)
     slide = box(tip, bay1 - SLACK, z.iw, z.ih)
-    # the pin is glued into the shaft; a set screw in the collar presses on its flat
+    # the pin is printed on the shaft; a screw in the collar presses on its flat
     lx, lock_floor = joint - PIN_LEN / 4, flat + 0.15 + 1.0
     lock = rod_z(lx, z.screw, flat - 0.5, 30) + rod_z(lx, z.ins_d, lock_floor, 30)
-    pin_body = keyed(PIN_D, joint - PIN_LEN / 2, joint + PIN_LEN / 2, flat)
+    pin_body = keyed(PIN_D, joint - PIN_LEN / 2, joint + 1, flat)
     # every insert needs its full length of plastic round it
     ring = z.ins_d / 2 + z.ins_wall
     def grip(name, host, cyl, want=z.ins_len):
@@ -256,8 +261,7 @@ def main():
             need = c(2 * ring - 0.1) - c(z.ins_d + 0.02)
             if (need - pieces["bottom"]).volume() > 0.03 * need.volume():
                 sys.exit(f"post at x = {p:.0f}: not enough plastic round its insert")
-    pieces["collar"], pieces["shaft"], pieces["tip"] = collar - socket - wire - lock, shaft - socket - wire - dimple, tip_block - tip_lock
-    pieces["pin"] = pin_body - rod_x(WIRE_D + 0.6, joint - 20, joint + 20)
+    pieces["collar"], pieces["shaft"], pieces["tip"] = collar - socket - wire - lock, (shaft + pin_body) - wire - dimple, tip_block - tip_lock
     # booleans can leave specks along the carved skin: drop dust, refuse real chunks
     for n, s in pieces.items():
         parts = sorted(s.decompose(), key=lambda q: -q.volume())
@@ -289,8 +293,26 @@ def main():
     reach = m3.Manifold.cylinder(60, z.screw / 2 - 0.05, z.screw / 2 - 0.05, 48).translate([joint - PIN_LEN / 4, 0, flat + 0.3])
     if sum((reach ^ q).volume() for q in pieces.values()) > 0.5:
         bad.append("lock screw is blocked")
-    if (reach.translate([0, 0, -0.8]) ^ pieces["pin"]).volume() < 0.5:
+    if (reach.translate([0, 0, -0.8]) ^ pieces["shaft"]).volume() < 0.5:
         bad.append("lock screw misses the pin")
+    # its end must arrive before its head does; under 1 mm left, so it doesn't stand needlessly far out
+    for name, rod, at, stop, least, what in (("E", rod_z, lx, flat, 0.3, ("collar", "shaft")), ("F", rod_y, tx, z.iw / 2 - 1.0, 0.0, ("tip", "shaft"))):
+        hit = lambda gap: sum((rod(at, HEAD_D, stop + LOCK_LEN - gap, 40) ^ pieces[q]).volume() for q in what) > 0.1
+        if hit(least):
+            bad.append(f"screw {name}: its head meets the stone before its end arrives")
+        if not hit(1.0):
+            bad.append(f"screw {name} is too long")
+    # adapter and XMC where the bank's port really is
+    under = PORT - (XMC_TALL - 1.6)                          # the XMC's USB is 1.6 mm below its top
+    if under < -z.in_h / 2:
+        bad.append("XMC too tall to line up with the bank's port")
+    usb = box(z.x_link + 0.02, z.x_link + ADAPTER[0], *ADAPTER[1:]).translate([0, 0, PORT])
+    xmc = box(z.x_link + ADAPTER[0], z.x_link + ADAPTER[0] + 52.08, 14.11, XMC_TALL).translate([0, 0, under + XMC_TALL / 2])
+    screw_d = rod_z(z.x_btn + z.btn_pitch / 2, HEAD_D, z.face_z - 1.6 - 2.5, z.face_z - 1.6)
+    board = box(z.x_btn + z.btn_pitch / 2 - 13, z.x_btn + z.btn_pitch / 2 + 13, 10, 3.2).translate([0, 0, z.face_z - 1.6]) + screw_d
+    for name, part in (("adapter", usb), ("XMC", xmc)):
+        if sum((part ^ q).volume() for q in pieces.values()) > 0.5 or (part ^ board).volume() > 0.3:
+            bad.append(f"{name} does not fit at the bank's port")
     cover = box(bay1, bay1 + 2.0, z.iw + 2 * SLACK, z.ih + 2 * SLACK) - outer
     if cover.volume() > 0.5:
         bad.append(f"less than 2 mm of stone in front of the IMU ({cover.volume():.1f} mm3 missing)")
@@ -316,8 +338,8 @@ def main():
     if bad:
         sys.exit("CHECK FAILED\n  " + "\n  ".join(bad))
 
-    turn = {"bottom": lambda s: s, "top": lambda s: s.rotate([180, 0, 0]), "cap": lambda s: s.rotate([0, -90, 0]), "pin": lambda s: s.rotate([0, 90, 0]),
-            "collar": lambda s: s.rotate([0, 90, 0]), "shaft": lambda s: s.rotate([0, -90, 0]), "tip": lambda s: s.rotate([0, -90, 0])}      # joint face on the bed
+    turn = {"bottom": lambda s: s.rotate([180, 0, 0]), "top": lambda s: s, "cap": lambda s: s.rotate([0, -90, 0]),
+            "collar": lambda s: s.rotate([0, 90, 0]), "shaft": lambda s: s.rotate([0, 90, 0]), "tip": lambda s: s.rotate([0, -90, 0])}      # joint face on the bed; shaft: pin up, so pin and joint face need no support
     total = 0
     for n, s in pieces.items():
         s = s.simplify(0.006)
