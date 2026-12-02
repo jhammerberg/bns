@@ -160,6 +160,7 @@ ehthumbs_vista.db
 # VS Code workspace (regenerate with `make vscode` in base/)
 mtb_shared/
 /wand/local.mk
+/base/local.mk
 .mtbqueryapi
 .modustoolbox/
 *.code-workspace
