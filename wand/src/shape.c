@@ -19,10 +19,10 @@ void shape_stroke_add(shape_stroke_t *s, uint32_t t_ms, float qw, float qx, floa
     if (s->count >= SHAPE_MAX_SAMPLES) {
         return;
     }
-    // Project the sensor's X axis into the world frame (Z up).
-    const float vx = 1 - 2 * (qy * qy + qz * qz);
-    const float vy = 2 * (qx * qy + qw * qz);
-    const float vz = fmaxf(-1.0f, fminf(1.0f, 2 * (qx * qz - qw * qy)));
+    // Rotate the wand's forward axis (+Y) into the world frame.
+    const float vx = 2 * (qx * qy - qw * qz);
+    const float vy = 1 - 2 * (qx * qx + qz * qz);
+    const float vz = fmaxf(-1.0f, fminf(1.0f, 2 * (qy * qz + qw * qx)));
     s->t_ms[s->count] = t_ms;
     s->angles[s->count] = (shape_point_t){atan2f(vy, vx) * RAD2DEG, asinf(vz) * RAD2DEG};
     s->count++;

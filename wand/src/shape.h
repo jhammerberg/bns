@@ -41,6 +41,7 @@ typedef struct {
 } shape_result_t;
 
 void shape_stroke_begin(shape_stroke_t *s);
+// The IMU is mounted with +Y toward the tip, +X to the right, and +Z up.
 void shape_stroke_add(shape_stroke_t *s, uint32_t t_ms, float qw, float qx, float qy, float qz);
 
 shape_result_t shape_recognize(const shape_stroke_t *s);
