@@ -93,10 +93,10 @@ static void finish_stroke(uint32_t held_ms) {
     if (result.shape != SHAPE_NONE) {
         const bns_shape_t shape = protocol_shape(result.shape);
         if (shape != BNS_SHAPE_NONE) {
-            output_send(BNS_WAND_ID, shape);
+            output_send(BNS_WAND_ID, shape, result.perfect);
         }
         if (BNS_DEBUG_UART) {
-            printf("Gesture recognized: %s\n", shape_name(result.shape));
+            printf("Gesture recognized: %s%s\n", shape_name(result.shape), result.perfect ? " (perfect)" : "");
         }
         led(true);
         XMC_Delay(400);
@@ -122,7 +122,7 @@ int main(void) {
 #ifdef BNS_UART_TEST
     // Exercise the wired UART and radio path without the IMU or draw button.
     for (;;) {
-        output_send(BNS_WAND_ID, BNS_SHAPE_TRIANGLE);
+        output_send(BNS_WAND_ID, BNS_SHAPE_TRIANGLE, false);
         XMC_Delay(1000);
     }
 #else

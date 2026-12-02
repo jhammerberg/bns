@@ -45,8 +45,9 @@ static unsigned frame_len;
 static bool in_frame;
 
 static bool packet_valid(const bns_packet_t *p) {
+    const unsigned shape = p->shape & BNS_SHAPE_MASK; // the top bit is BNS_SHAPE_PERFECT
     return p->version == BNS_PROTOCOL_VERSION && p->wand_id >= 1 && p->wand_id <= 2 &&
-           p->shape > BNS_SHAPE_NONE && p->shape < BNS_SHAPE_COUNT;
+           shape > BNS_SHAPE_NONE && shape < BNS_SHAPE_COUNT;
 }
 
 bool input_poll(bns_packet_t *out) {

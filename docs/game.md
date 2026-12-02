@@ -8,18 +8,32 @@ two seconds either player can cast to restart. Simultaneous lethal hits draw.
 
 | Spell | Gesture | Mana | Effect |
 | --- | --- | ---: | --- |
-| Fireball | Triangle | 2 | Hits after 700 ms for 10 damage, then burns for 2 damage each second for 3 seconds. A shielded impact does not ignite, even if the shield breaks. |
+| Fireball | V | 2 | Hits after 700 ms for 10 damage. |
 | Lightning | Zigzag | 3.5 | Hits after 450 ms for 20 damage. Any health damage stuns casting for 1 second. Fully shielding the hit prevents stun. |
 | Shield | Circle | 2 | Absorbs 20 damage, expires after 3 seconds, and cannot be stacked or refreshed while active. Excess damage reaches health. |
-| Heal / Cleanse | V | 3 | Removes burn and poison immediately, then heals 5 health every 750 ms, four times. Health damage interrupts remaining healing. Recasting refreshes, not stacks, healing. |
+| Heal / Cleanse | Triangle | 3 | Removes poison immediately, then heals 5 health every 750 ms, four times. Health damage interrupts remaining healing. Recasting refreshes, not stacks, healing. |
 | Poison | S | 3 | Arrives after 500 ms; deals 4 damage each second for 6 seconds. Shields absorb individual ticks but do not remove poison. |
 | Meteor | Hourglass | 5 | A visible 2-second windup, then 35 damage. Shields absorb damage normally. |
 
-Burn and poison refresh their remaining tick count without adding damage per
+Poison refreshes its remaining tick count without adding damage per
 tick or postponing the next tick. Lightning refreshes the one-second stun; it
 does not add durations. Stunned/otherwise rejected casts spend no mana. Attacks
 already in flight still land while their caster is stunned. Healing cannot
 revive a player. Damage-over-time stops when the round ends.
+
+**Perfect gestures.** A gesture drawn very close to its template casts a
+boosted spell: +10%, rounded half up, at the same mana cost. Fireball 11,
+lightning 22, meteor 39, shield 22 absorption, heal 22 total (6, 6, 5, 5),
+poison 26 total (5, 5, then 4 per tick). The wand decides: a match is "perfect"
+when its recognizer distance is under a per-shape threshold in
+`wand/src/shape.c`, set at about the closest 20% of the recorded gestures
+(triangle 0.57, zigzag 0.54, circle 0.40, V 0.46; 19 of the 110 recordings
+qualify). S and hourglass use a provisional 0.35 until real recordings exist.
+The wand sets `BNS_SHAPE_PERFECT` (the top bit of the packet's shape byte); a
+base without this change drops flagged packets, so flash both. A successful
+perfect cast shows gold sparks and twinkling glints around the caster's castle
+for 0.7 s (on both panels) and plays `sounds/perfect.wav`, a bright rising
+chime over the spell's own sound (GAME_EVENT_PERFECT). Fizzled casts get neither.
 
 The game advances impacts, status ticks, shield expiration, and regeneration
 chronologically, independently of rendering speed. Expiration and existing
@@ -36,7 +50,7 @@ their gesture hints directly below. A blue gauge beside each icon shows its
 cost, one pixel per half mana. Hints are white when affordable, red when
 unavailable, and purple while stunned.
 
-Burn, poison, stun, and healing show icons with shrinking duration bars beside
+Poison, stun, and healing show icons with shrinking duration bars beside
 the affected castle, plus colored particles around it. Shields show a cyan
 dome and remaining absorption bar. Poison flies as a bubbling glob, splashes on impact, and leaves rising toxic mist.
 Meteor has a pulsing ground ring, a diagonal fiery descent during the final
@@ -69,6 +83,7 @@ Simulator keys, in fireball/lightning/shield/heal/poison/meteor order:
 
 - Player 1: `1 2 3 4 5 6`
 - Player 2: `7 8 9 0 - =`
+- Hold Shift for a perfect (boosted) cast: `! @ # $ % ^` and `& * ( ) _ +`
 
 Run `just watch 2` for both views. `make -C sim test` includes combat regression
 tests with address/undefined-behavior sanitizers and produces preview PNGs under

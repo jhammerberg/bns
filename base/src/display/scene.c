@@ -31,6 +31,7 @@
 #define BOLT_MS        250 // lightning visible after the strike
 #define SKY_FLASH_MS   60
 #define SPARKS_MS      600
+#define PERFECT_MS     700 // gold sparks around a castle after a perfect cast
 
 static const hub75_color_t FLASH_PALETTE[16] = {
     0, HUB75_WHITE, HUB75_WHITE, HUB75_WHITE, HUB75_WHITE, HUB75_WHITE, HUB75_WHITE, HUB75_WHITE,
@@ -41,6 +42,9 @@ static const hub75_color_t FIRE_SPARKS[] = {
 };
 static const hub75_color_t ZAP_SPARKS[] = {
     HUB75_RGB(15, 15, 15), HUB75_RGB(13, 13, 6), HUB75_RGB(6, 6, 12), HUB75_RGB(2, 2, 5),
+};
+static const hub75_color_t GOLD_SPARKS[] = {
+    HUB75_RGB(15, 15, 9), HUB75_RGB(15, 12, 0), HUB75_RGB(12, 8, 0), HUB75_RGB(5, 3, 0),
 };
 
 static int32_t isqrt(int32_t v) {
@@ -112,6 +116,34 @@ static void aura(int32_t cx, int32_t base_y, int32_t rx, int32_t ry, uint32_t no
     }
 }
 
+// A perfect cast: a gold burst from the castle top, then glints twinkling
+// around the castle (a box `rx` either side of cx, `h` rows down from top_y).
+static void perfect_sparks(int32_t cx, int32_t top_y, int32_t rx, int32_t h, uint32_t since,
+                           uint32_t seed, uint32_t particles, uint32_t glints) {
+    if (since >= PERFECT_MS) {
+        return;
+    }
+    fx_burst(cx, top_y, since, PERFECT_MS, seed, particles, GOLD_SPARKS, 4);
+    fx_burst(cx, top_y, since, PERFECT_MS, seed + 1U, particles / 2U, GOLD_SPARKS, 4);
+    for (uint32_t i = 0; i < glints; ++i) {
+        const uint32_t r = fx_hash(seed, i + 100U);
+        const uint32_t start = (r >> 16) % (PERFECT_MS - 250U); // each glint lives 250 ms
+        if (since < start || since - start >= 250U) {
+            continue;
+        }
+        const int32_t x = cx - rx + (int32_t)((r & 0xFFU) % (uint32_t)(2 * rx + 1));
+        const int32_t y = top_y + (int32_t)(((r >> 8) & 0xFFU) % (uint32_t)h);
+        const bool bright = since - start < 125U; // a 4-point star, then a fading dot
+        hub75_set_pixel(x, y, bright ? HUB75_RGB(15, 15, 11) : GOLD_SPARKS[2]);
+        if (bright) {
+            hub75_set_pixel(x - 1, y, GOLD_SPARKS[1]);
+            hub75_set_pixel(x + 1, y, GOLD_SPARKS[1]);
+            hub75_set_pixel(x, y - 1, GOLD_SPARKS[1]);
+            hub75_set_pixel(x, y + 1, GOLD_SPARKS[1]);
+        }
+    }
+}
+
 // ---- spells ----
 
 static void fireball(const effect_t *e, bool outgoing, bool hits_us, uint32_t age) {
@@ -165,24 +197,23 @@ static bool lightning_just_struck(const game_t *game, uint32_t viewer, uint32_t 
 static void statuses(const struct Player *p, bool own, uint32_t now) {
     const int x = own ? 2 : 56;
     int row = own ? 27 : 13;
-    const bool active[] = {p->burnTicks != 0, p->poisonTicks != 0, p->stunned, p->healTicks != 0};
-    const sprite_t *icons[] = {&SPRITE_FIRE, &SPRITE_POISON, &SPRITE_LIGHTNING, &SPRITE_HEAL};
-    const hub75_color_t colors[] = {HUB75_RED, HUB75_GREEN, HUB75_YELLOW, HUB75_CYAN};
+    const bool active[] = {p->poisonTicks != 0, p->stunned, p->healTicks != 0};
+    const sprite_t *icons[] = {&SPRITE_POISON, &SPRITE_LIGHTNING, &SPRITE_HEAL};
+    const hub75_color_t colors[] = {HUB75_GREEN, HUB75_YELLOW, HUB75_CYAN};
     const uint32_t left[] = {
-        p->burnTicks ? p->burnNext - now + (p->burnTicks - 1U) * 1000U : 0,
         p->poisonTicks ? p->poisonNext - now + (p->poisonTicks - 1U) * 1000U : 0,
         p->stunned ? p->stunUntil - now : 0,
         p->healTicks ? p->healNext - now + (p->healTicks - 1U) * 750U : 0,
     };
-    const uint32_t duration[] = {3000, 6000, 1000, 3000};
-    for (int i = 0; i < 4; ++i) {
+    const uint32_t duration[] = {6000, 1000, 3000};
+    for (int i = 0; i < 3; ++i) {
         if (!active[i]) continue;
         hub75_fill_rect(x - 1, row - 1, 7, 8, HUB75_BLACK);
         sprite_draw(icons[i], x, row);
         hub75_fill_rect(x, row + 5, (int)((left[i] * 5U + duration[i] - 1) / duration[i]), 1, colors[i]);
         row += 7;
         const int base = own ? OWN_HIT_Y : FAR_HIT_Y;
-        for (int j = 0; i != 1 && j < 5; ++j) {
+        for (int j = 0; i != 0 && j < 5; ++j) { // poison (0) has its own mist
             const int dx = (int)((now / 90U + (uint32_t)j * 7U) % 23U) - 11;
             const int dy = (int)((now / 120U + (uint32_t)j * 3U) % 8U);
             hub75_set_pixel(CENTER_X + dx, base - dy, colors[i]);
@@ -234,6 +265,9 @@ void scene_draw(const game_t *game, uint32_t viewer, uint32_t now_ms) {
             spell_meteor_draw(outgoing ? FAR_HIT_Y : OWN_HIT_Y, !outgoing, age, e->start_ms);
         }
     }
+    // ours up close (castle rows 29..50), theirs small in the distance (19..28)
+    perfect_sparks(CENTER_X, OWN_Y, 16, 20, now_ms - me->perfectMs, me->perfectMs, 16, 10);
+    perfect_sparks(CENTER_X, FAR_Y, 8, 9, now_ms - enemy->perfectMs, enemy->perfectMs, 8, 5);
     statuses(me, true, now_ms);
     statuses(enemy, false, now_ms);
 

@@ -51,6 +51,7 @@ typedef struct {
     bool landed;          // damage applied
     uint8_t kind;         // effect_kind_t
     uint8_t caster;       // 0 or 1 (players[] index); the target is the other one
+    bool boosted;         // cast with a near-perfect gesture: +10% on impact
     uint32_t start_ms;
     const struct Spell *spell;
 } effect_t;
@@ -73,6 +74,7 @@ typedef enum {
     GAME_EVENT_POISON_HIT,
     GAME_EVENT_METEOR_CAST,
     GAME_EVENT_METEOR_HIT,
+    GAME_EVENT_PERFECT, // a near-perfect gesture cast a boosted spell
     GAME_EVENT_COUNT,
 } game_event_t;
 
@@ -94,9 +96,10 @@ uint32_t effect_total_ms(const effect_t *effect);
 // start a new round (countdown first, unless GAME_COUNTDOWN is 0)
 void game_init(game_t *game, uint32_t now_ms);
 
-// wand `wand_id` (1 or 2) drew `shape`. During play this casts; on the
-// game-over screen it starts the next round.
-void game_cast(game_t *game, uint8_t wand_id, bns_shape_t shape, uint32_t now_ms);
+// wand `wand_id` (1 or 2) drew `shape`. During play this casts, 10% stronger
+// if `perfect` (a near-perfect gesture); on the game-over screen it starts the
+// next round.
+void game_cast(game_t *game, uint8_t wand_id, bns_shape_t shape, bool perfect, uint32_t now_ms);
 
 // Advance countdown, impacts, status effects and mana chronologically; check end of game.
 void game_tick(game_t *game, uint32_t now_ms);

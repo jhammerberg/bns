@@ -19,6 +19,7 @@ static void reset_player(struct Player *p, uint32_t now_ms) {
         .mana = STARTING_MANA,
         .lastCast = NULL,
         .hitMs = now_ms - 100000U, // long ago: no flash at the start
+        .perfectMs = now_ms - 100000U,
         .shownFrom = MAX_HEALTH,
         .shownTo = MAX_HEALTH,
         .shownMs = now_ms,
@@ -38,7 +39,7 @@ uint32_t effect_total_ms(const effect_t *effect) {
 static void land(game_t *game, effect_t *effect, uint32_t now_ms) {
     struct Player *target = &game->players[1 - effect->caster];
     const int before = target->health;
-    receiveSpell(target, *effect->spell, now_ms);
+    receiveSpell(target, *effect->spell, effect->boosted, now_ms);
     static const game_event_t hits[] = {GAME_EVENT_FIREBALL_HIT, GAME_EVENT_LIGHTNING_HIT,
                                         GAME_EVENT_POISON_HIT, GAME_EVENT_METEOR_HIT};
     report(game, effect->kind != EFFECT_POISON && target->health == before
@@ -46,7 +47,7 @@ static void land(game_t *game, effect_t *effect, uint32_t now_ms) {
     effect->landed = true;
 }
 
-static void launch(game_t *game, uint8_t caster, const struct Spell *spell, uint32_t now_ms) {
+static void launch(game_t *game, uint8_t caster, const struct Spell *spell, bool boosted, uint32_t now_ms) {
     const effect_kind_t kind = spell->shape == BNS_SHAPE_ZIGZAG ? EFFECT_LIGHTNING :
                                spell->shape == BNS_SHAPE_S ? EFFECT_POISON :
                                spell->shape == BNS_SHAPE_HOURGLASS ? EFFECT_METEOR : EFFECT_FIREBALL;
@@ -60,6 +61,7 @@ static void launch(game_t *game, uint8_t caster, const struct Spell *spell, uint
                 .active = true,
                 .kind = kind,
                 .caster = caster,
+                .boosted = boosted,
                 .start_ms = now_ms,
                 .spell = spell,
             };
@@ -87,7 +89,7 @@ void game_init(game_t *game, uint32_t now_ms) {
     enter(game, GAME_COUNTDOWN ? PHASE_COUNTDOWN : PHASE_PLAYING, now_ms);
 }
 
-void game_cast(game_t *game, uint8_t wand_id, bns_shape_t shape, uint32_t now_ms) {
+void game_cast(game_t *game, uint8_t wand_id, bns_shape_t shape, bool perfect, uint32_t now_ms) {
     if (wand_id < 1 || wand_id > 2 || !spellForShape(shape)) {
         return;
     }
@@ -107,11 +109,14 @@ void game_cast(game_t *game, uint8_t wand_id, bns_shape_t shape, uint32_t now_ms
             report(game, GAME_EVENT_FIZZLE);
             break;
         }
-        const cast_result_t result = castShape(&game->players[caster], shape, now_ms, &spell);
+        const cast_result_t result = castShape(&game->players[caster], shape, perfect, now_ms, &spell);
+        if (result == CAST_OK && perfect) {
+            report(game, GAME_EVENT_PERFECT);
+        }
         if (result != CAST_OK) {
             report(game, GAME_EVENT_FIZZLE);
         } else if (spell->type == ATTACK) {
-            launch(game, caster, spell, now_ms);
+            launch(game, caster, spell, perfect, now_ms);
         } else {
             report(game, spell->type == SHIELD ? GAME_EVENT_SHIELD_UP : GAME_EVENT_HEAL);
         }

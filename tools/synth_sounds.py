@@ -110,6 +110,11 @@ def victory(r):
     return mix(*[(note(f, 0.3, 9), 0.6, i * 0.15) for i, f in enumerate([392, 523.25, 659.25])], *chord)
 
 
+def perfect(r):  # near-perfect gesture: quick bright rising arpeggio with a shimmer
+    arp = [(note(f, 0.35, 11), 0.5, i * 0.045) for i, f in enumerate([1318.51, 1567.98, 1975.53, 2637.02])]
+    return mix(*arp, (note(3951.07, 0.4, 9), 0.25, 0.18), (noise(0.45, 6000, 11000, swell, r), 0.25, 0.02))
+
+
 def save(name, samples):
     peak = max(abs(v) for v in samples)
     n, edge = len(samples), int(0.005 * RATE)  # 5 ms fade-out: no click at the end
@@ -120,5 +125,5 @@ def save(name, samples):
 
 
 if __name__ == "__main__":
-    for f in (fire_cast, fire_hit, zap_cast, zap_hit, shield_up, block, heal, fizzle, count, start, victory):
+    for f in (fire_cast, fire_hit, zap_cast, zap_hit, shield_up, block, heal, fizzle, count, start, victory, perfect):
         save(f.__name__, f(random.Random(f.__name__)))

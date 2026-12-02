@@ -53,7 +53,8 @@ int main(void) {
 
         bns_packet_t pkt;
         while (input_poll(&pkt)) {
-            game_cast(&game, pkt.wand_id, (bns_shape_t)pkt.shape, now);
+            game_cast(&game, pkt.wand_id, (bns_shape_t)(pkt.shape & BNS_SHAPE_MASK),
+                      (pkt.shape & BNS_SHAPE_PERFECT) != 0, now);
         }
         game_tick(&game, now);
         game_audio_play(game_take_events(&game));

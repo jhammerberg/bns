@@ -207,7 +207,7 @@ shape_result_t shape_classify(const shape_point_t pts[SHAPE_POINTS],
     fix_point_t a[SHAPE_POINTS], b[SHAPE_POINTS];
     to_fixed(pts, a);
     uint32_t best = UINT32_MAX;
-    shape_result_t r = {SHAPE_NONE, SHAPE_NONE, FLT_MAX};
+    shape_result_t r = {SHAPE_NONE, SHAPE_NONE, FLT_MAX, false};
     for (int i = 0; i < count; ++i) {
         if (i == skip_index) {
             continue;
@@ -226,21 +226,37 @@ shape_result_t shape_classify(const shape_point_t pts[SHAPE_POINTS],
     return r;
 }
 
+// "Perfect" gestures get a spell boost. Recorded-template thresholds are about
+// each shape's closest 20% of the leave-one-out distances in
+// common/gesture-capture-1.csv (circle is easier to draw cleanly than triangle).
+// S/hourglass have no recordings yet: GEOMETRIC_PERFECT_DISTANCE is a guess.
+#define GEOMETRIC_PERFECT_DISTANCE 0.35f
+static const float PERFECT_DISTANCE[SHAPE_COUNT] = {
+    [SHAPE_TRIANGLE] = 0.57f,
+    [SHAPE_ZIGZAG] = 0.54f,
+    [SHAPE_CIRCLE] = 0.40f,
+    [SHAPE_V] = 0.46f,
+    [SHAPE_S] = GEOMETRIC_PERFECT_DISTANCE,
+    [SHAPE_HOURGLASS] = GEOMETRIC_PERFECT_DISTANCE,
+};
+
 shape_result_t shape_classify_builtin(const shape_point_t pts[SHAPE_POINTS], int skip_index) {
     const shape_result_t recorded = shape_classify(pts, shape_templates, shape_template_count, skip_index);
     const shape_result_t geometric = shape_classify(pts, GEOMETRIC_TEMPLATES,
         sizeof GEOMETRIC_TEMPLATES / sizeof GEOMETRIC_TEMPLATES[0], -1);
+    shape_result_t r = recorded;
     if (geometric.distance <= GEOMETRIC_REJECT_DISTANCE &&
         geometric.distance + GEOMETRIC_MARGIN < recorded.distance) {
-        return geometric;
+        r = geometric;
     }
-    return recorded;
+    r.perfect = r.shape != SHAPE_NONE && r.distance <= PERFECT_DISTANCE[r.shape];
+    return r;
 }
 
 shape_result_t shape_recognize(const shape_stroke_t *s) {
     shape_point_t pts[SHAPE_POINTS];
     if (!shape_normalize_stroke(s, pts)) {
-        return (shape_result_t){SHAPE_NONE, SHAPE_NONE, FLT_MAX};
+        return (shape_result_t){SHAPE_NONE, SHAPE_NONE, FLT_MAX, false};
     }
     float minx = pts[0].x, maxx = pts[0].x, miny = pts[0].y, maxy = pts[0].y;
     for (int i = 1; i < SHAPE_POINTS; ++i) {
@@ -250,7 +266,7 @@ shape_result_t shape_recognize(const shape_stroke_t *s) {
         maxy = fmaxf(maxy, pts[i].y);
     }
     if (fminf(maxx - minx, maxy - miny) < 0.12f) {
-        return (shape_result_t){SHAPE_NONE, SHAPE_NONE, FLT_MAX};
+        return (shape_result_t){SHAPE_NONE, SHAPE_NONE, FLT_MAX, false};
     }
     return shape_classify_builtin(pts, -1);
 }

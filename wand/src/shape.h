@@ -37,6 +37,7 @@ typedef struct {
     shape_id_t shape; // SHAPE_NONE if too short or not close enough
     shape_id_t best;  // closest template's shape, even if rejected
     float distance;    // $P distance to the closest template (lower = better)
+    bool perfect;      // accepted and very close to a template: boosted spell
 } shape_result_t;
 
 void shape_stroke_begin(shape_stroke_t *s);

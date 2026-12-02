@@ -32,68 +32,68 @@ static void snapshot(game_t *g, uint32_t now, const char *path) {
 
 static void fire_and_shield(void) {
     game_t g = fresh(0);
-    game_cast(&g, 1, BNS_SHAPE_TRIANGLE, 0);
+    game_cast(&g, 1, BNS_SHAPE_V, false, 0);
     game_tick(&g, 699); assert(g.players[1].health == 100);
-    game_tick(&g, 700); assert(g.players[1].health == 90 && g.players[1].burnTicks == 3);
-    snapshot(&g, 700, "out/burn.png");
-    game_tick(&g, 3700); assert(g.players[1].health == 84 && !g.players[1].burnTicks);
+    game_tick(&g, 700); assert(g.players[1].health == 90);
+    snapshot(&g, 700, "out/fireball.png");
+    game_tick(&g, 3700); assert(g.players[1].health == 90); // no burn
 
     g = fresh(0);
-    game_cast(&g, 1, BNS_SHAPE_TRIANGLE, 0);
-    game_cast(&g, 2, BNS_SHAPE_CIRCLE, 600); // reactive shield
+    game_cast(&g, 1, BNS_SHAPE_V, false, 0);
+    game_cast(&g, 2, BNS_SHAPE_CIRCLE, false, 600); // reactive shield
     game_tick(&g, 700);
-    assert(g.players[1].health == 100 && g.players[1].shieldHealth == 10 && !g.players[1].burnTicks);
+    assert(g.players[1].health == 100 && g.players[1].shieldHealth == 10);
     game_tick(&g, 3600); assert(!g.players[1].shieldActive);
 }
 
 static void stun(void) {
     game_t g = fresh(0);
-    game_cast(&g, 1, BNS_SHAPE_ZIGZAG, 0);
-    game_cast(&g, 2, BNS_SHAPE_TRIANGLE, 0);
+    game_cast(&g, 1, BNS_SHAPE_ZIGZAG, false, 0);
+    game_cast(&g, 2, BNS_SHAPE_V, false, 0);
     game_tick(&g, 450);
     assert(g.players[1].health == 80 && g.players[1].stunned);
     const int mana = g.players[1].mana;
-    game_cast(&g, 2, BNS_SHAPE_CIRCLE, 500);
+    game_cast(&g, 2, BNS_SHAPE_CIRCLE, false, 500);
     assert(g.players[1].mana == mana && !g.players[1].shieldActive && g.players[1].lastCastFailed);
     snapshot(&g, 500, "out/stun.png");
     game_tick(&g, 700); assert(g.players[0].health == 90); // launched attacks survive stun
-    game_cast(&g, 2, BNS_SHAPE_CIRCLE, 1450);
+    game_cast(&g, 2, BNS_SHAPE_CIRCLE, false, 1450);
     assert(!g.players[1].stunned && g.players[1].shieldActive);
 
     g = fresh(0);
-    game_cast(&g, 2, BNS_SHAPE_CIRCLE, 0);
-    game_cast(&g, 1, BNS_SHAPE_ZIGZAG, 0);
+    game_cast(&g, 2, BNS_SHAPE_CIRCLE, false, 0);
+    game_cast(&g, 1, BNS_SHAPE_ZIGZAG, false, 0);
     game_tick(&g, 450);
     assert(g.players[1].health == 100 && !g.players[1].stunned && !g.players[1].shieldActive);
 
     g = fresh(0);
-    game_cast(&g, 2, BNS_SHAPE_CIRCLE, 0);
+    game_cast(&g, 2, BNS_SHAPE_CIRCLE, false, 0);
     g.players[1].shieldHealth = 5;
-    game_cast(&g, 1, BNS_SHAPE_ZIGZAG, 0);
+    game_cast(&g, 1, BNS_SHAPE_ZIGZAG, false, 0);
     game_tick(&g, 450);
     assert(g.players[1].health == 85 && g.players[1].stunned);
     g.players[0].mana = 100;
-    game_cast(&g, 1, BNS_SHAPE_ZIGZAG, 500);
+    game_cast(&g, 1, BNS_SHAPE_ZIGZAG, false, 500);
     game_tick(&g, 950); assert(g.players[1].stunUntil == 1950); // refresh, not stack
 }
 
 static void poison_and_heal(void) {
     game_t g = fresh(0);
-    game_cast(&g, 1, BNS_SHAPE_S, 0);
+    game_cast(&g, 1, BNS_SHAPE_S, false, 0);
     game_tick(&g, 500); assert(g.players[1].health == 100 && g.players[1].poisonTicks == 6);
     snapshot(&g, 500, "out/poison.png");
     game_tick(&g, 6500); assert(g.players[1].health == 76 && !g.players[1].poisonTicks);
 
     g = fresh(0);
-    game_cast(&g, 2, BNS_SHAPE_CIRCLE, 0);
-    game_cast(&g, 1, BNS_SHAPE_S, 0);
+    game_cast(&g, 2, BNS_SHAPE_CIRCLE, false, 0);
+    game_cast(&g, 1, BNS_SHAPE_S, false, 0);
     game_tick(&g, 6500); assert(g.players[1].health == 84); // two ticks absorbed before expiry
 
     g = fresh(0);
     g.players[1].health = 50;
-    game_cast(&g, 1, BNS_SHAPE_S, 0);
+    game_cast(&g, 1, BNS_SHAPE_S, false, 0);
     game_tick(&g, 1500); assert(g.players[1].health == 46);
-    game_cast(&g, 2, BNS_SHAPE_V, 1500);
+    game_cast(&g, 2, BNS_SHAPE_TRIANGLE, false, 1500);
     assert(!g.players[1].poisonTicks && g.players[1].healTicks == 4);
     game_tick(&g, 2250); assert(g.players[1].health == 51);
     snapshot(&g, 2250, "out/heal.png");
@@ -101,29 +101,28 @@ static void poison_and_heal(void) {
 
     g = fresh(0);
     g.players[1].health = 50;
-    game_cast(&g, 2, BNS_SHAPE_V, 0);
-    game_cast(&g, 1, BNS_SHAPE_TRIANGLE, 100);
+    game_cast(&g, 2, BNS_SHAPE_TRIANGLE, false, 0);
+    game_cast(&g, 1, BNS_SHAPE_V, false, 100);
     game_tick(&g, 800); assert(g.players[1].health == 45 && !g.players[1].healTicks);
-    game_tick(&g, 3800); assert(g.players[1].health == 39);
+    game_tick(&g, 3800); assert(g.players[1].health == 45);
 
     g = fresh(0);
-    game_cast(&g, 1, BNS_SHAPE_TRIANGLE, 0);
+    game_cast(&g, 1, BNS_SHAPE_V, false, 0);
     game_tick(&g, 700);
-    game_cast(&g, 2, BNS_SHAPE_V, 700);
-    assert(!g.players[1].burnTicks);
+    game_cast(&g, 2, BNS_SHAPE_TRIANGLE, false, 700);
     game_tick(&g, 3700); assert(g.players[1].health == 100); // capped
 
     g = fresh(0);
     g.players[0].mana = 100;
-    game_cast(&g, 1, BNS_SHAPE_S, 0);
-    game_cast(&g, 1, BNS_SHAPE_S, 1000);
+    game_cast(&g, 1, BNS_SHAPE_S, false, 0);
+    game_cast(&g, 1, BNS_SHAPE_S, false, 1000);
     game_tick(&g, 1500); assert(g.players[1].health == 96 && g.players[1].poisonTicks == 6);
     game_tick(&g, 7500); assert(g.players[1].health == 72); // one tick each second
 }
 
 static void meteor_and_reset(void) {
     game_t g = fresh(0);
-    game_cast(&g, 1, BNS_SHAPE_HOURGLASS, 0);
+    game_cast(&g, 1, BNS_SHAPE_HOURGLASS, false, 0);
     assert(g.players[0].mana == 0);
     game_tick(&g, 1700); snapshot(&g, 1700, "out/meteor-warning.png");
     game_tick(&g, 1999); assert(g.players[1].health == 100);
@@ -131,21 +130,21 @@ static void meteor_and_reset(void) {
     snapshot(&g, 2050, "out/meteor-impact.png");
 
     g = fresh(0);
-    game_cast(&g, 1, BNS_SHAPE_HOURGLASS, 0);
-    game_cast(&g, 2, BNS_SHAPE_CIRCLE, 1500);
+    game_cast(&g, 1, BNS_SHAPE_HOURGLASS, false, 0);
+    game_cast(&g, 2, BNS_SHAPE_CIRCLE, false, 1500);
     game_tick(&g, 2000); assert(g.players[1].health == 85 && !g.players[1].shieldActive);
 
     g = fresh(0);
-    game_cast(&g, 2, BNS_SHAPE_CIRCLE, 0);
-    game_cast(&g, 1, BNS_SHAPE_HOURGLASS, 1001);
+    game_cast(&g, 2, BNS_SHAPE_CIRCLE, false, 0);
+    game_cast(&g, 1, BNS_SHAPE_HOURGLASS, false, 1001);
     game_tick(&g, 3001); assert(g.players[1].health == 65); // shield expires first
 
     g = fresh(0);
     g.players[1].health = 30;
-    game_cast(&g, 1, BNS_SHAPE_HOURGLASS, 0);
+    game_cast(&g, 1, BNS_SHAPE_HOURGLASS, false, 0);
     game_tick(&g, 2000); assert(g.phase == PHASE_OVER);
-    game_cast(&g, 2, BNS_SHAPE_V, 3999); assert(g.phase == PHASE_OVER);
-    game_cast(&g, 2, BNS_SHAPE_V, 4000);
+    game_cast(&g, 2, BNS_SHAPE_TRIANGLE, false, 3999); assert(g.phase == PHASE_OVER);
+    game_cast(&g, 2, BNS_SHAPE_TRIANGLE, false, 4000);
     assert(g.phase == PHASE_PLAYING && g.players[1].health == 100 && g.players[1].mana == 50);
     assert(!g.events && !g.players[1].healTicks && !g.players[1].stunned);
     for (int i = 0; i < MAX_EFFECTS; ++i) assert(!g.effects[i].active);
@@ -154,14 +153,14 @@ static void meteor_and_reset(void) {
 static void scheduling(void) {
     const uint32_t start = UINT32_MAX - 500U;
     game_t g = fresh(start);
-    game_cast(&g, 1, BNS_SHAPE_TRIANGLE, start);
-    game_tick(&g, start + 3700U); assert(g.players[1].health == 84);
+    game_cast(&g, 1, BNS_SHAPE_V, false, start);
+    game_tick(&g, start + 3700U); assert(g.players[1].health == 90);
 
     game_t a = fresh(0), b = fresh(0);
     a.players[0].mana = b.players[0].mana = 100;
-    game_cast(&a, 1, BNS_SHAPE_S, 0); game_cast(&b, 1, BNS_SHAPE_S, 0);
-    game_cast(&a, 1, BNS_SHAPE_HOURGLASS, 0); game_cast(&b, 1, BNS_SHAPE_HOURGLASS, 0);
-    game_cast(&a, 2, BNS_SHAPE_CIRCLE, 0); game_cast(&b, 2, BNS_SHAPE_CIRCLE, 0);
+    game_cast(&a, 1, BNS_SHAPE_S, false, 0); game_cast(&b, 1, BNS_SHAPE_S, false, 0);
+    game_cast(&a, 1, BNS_SHAPE_HOURGLASS, false, 0); game_cast(&b, 1, BNS_SHAPE_HOURGLASS, false, 0);
+    game_cast(&a, 2, BNS_SHAPE_CIRCLE, false, 0); game_cast(&b, 2, BNS_SHAPE_CIRCLE, false, 0);
     for (uint32_t t = 0; t <= 7000; t += 10) game_tick(&a, t);
     game_tick(&b, 7000);
     assert(memcmp(&a, &b, sizeof a) == 0);
@@ -169,50 +168,102 @@ static void scheduling(void) {
     g = fresh(0);
     for (int i = 0; i < MAX_EFFECTS; ++i) {
         g.players[0].mana = MAX_MANA;
-        game_cast(&g, 1, BNS_SHAPE_HOURGLASS, 0);
+        game_cast(&g, 1, BNS_SHAPE_HOURGLASS, false, 0);
     }
     const int mana = g.players[0].mana;
-    game_cast(&g, 1, BNS_SHAPE_HOURGLASS, 0);
+    game_cast(&g, 1, BNS_SHAPE_HOURGLASS, false, 0);
     assert(g.players[0].mana == mana && g.players[1].health == 100 && g.players[0].lastCastFailed);
-    game_cast(&g, 1, BNS_SHAPE_NONE, 0); assert(g.players[0].mana == mana);
+    game_cast(&g, 1, BNS_SHAPE_NONE, false, 0); assert(g.players[0].mana == mana);
 }
 
 static void interactions(void) {
     game_t g = fresh(0);
     g.players[1].health = 50;
-    game_cast(&g, 2, BNS_SHAPE_V, 0);
-    game_cast(&g, 2, BNS_SHAPE_CIRCLE, 0);
-    game_cast(&g, 1, BNS_SHAPE_TRIANGLE, 0);
+    game_cast(&g, 2, BNS_SHAPE_TRIANGLE, false, 0);
+    game_cast(&g, 2, BNS_SHAPE_CIRCLE, false, 0);
+    game_cast(&g, 1, BNS_SHAPE_V, false, 0);
     game_tick(&g, 3000);
     assert(g.players[1].health == 70); // shielded damage does not interrupt healing
 
     g = fresh(0);
     g.players[0].health = 50;
     g.players[0].mana = 100;
-    game_cast(&g, 1, BNS_SHAPE_V, 0);
-    game_cast(&g, 1, BNS_SHAPE_V, 500);
+    game_cast(&g, 1, BNS_SHAPE_TRIANGLE, false, 0);
+    game_cast(&g, 1, BNS_SHAPE_TRIANGLE, false, 500);
     game_tick(&g, 3500);
     assert(g.players[0].health == 70); // refresh cannot double the healing rate
 
     g = fresh(0);
-    game_cast(&g, 1, BNS_SHAPE_HOURGLASS, 0);
-    game_cast(&g, 1, BNS_SHAPE_TRIANGLE, 0);
+    game_cast(&g, 1, BNS_SHAPE_HOURGLASS, false, 0);
+    game_cast(&g, 1, BNS_SHAPE_V, false, 0);
     assert(g.players[0].mana == 0 && g.players[0].lastCastFailed);
 
     g = fresh(0);
     g.players[0].health = g.players[1].health = 4;
-    game_cast(&g, 1, BNS_SHAPE_S, 0);
-    game_cast(&g, 2, BNS_SHAPE_S, 0);
+    game_cast(&g, 1, BNS_SHAPE_S, false, 0);
+    game_cast(&g, 2, BNS_SHAPE_S, false, 0);
     game_tick(&g, 1500);
     assert(g.phase == PHASE_OVER && !g.players[0].health && !g.players[1].health);
     snapshot(&g, 1500, "out/draw.png");
-    game_cast(&g, 1, BNS_SHAPE_S, 3500);
+    game_cast(&g, 1, BNS_SHAPE_S, false, 3500);
     assert(!g.players[0].poisonTicks && !g.players[1].poisonTicks);
     game_tick(&g, 9500); assert(g.players[0].health == 100);
 }
 
+// near-perfect gestures: +10%, rounded half up
+static void perfect_boost(void) {
+    game_t g = fresh(0);
+    game_cast(&g, 1, BNS_SHAPE_V, true, 0); // fireball 10 -> 11
+    game_tick(&g, 700); assert(g.players[1].health == 89);
+
+    g = fresh(0);
+    game_cast(&g, 1, BNS_SHAPE_ZIGZAG, true, 0); // lightning 20 -> 22
+    game_tick(&g, 450); assert(g.players[1].health == 78 && g.players[1].stunned);
+
+    g = fresh(0);
+    game_cast(&g, 1, BNS_SHAPE_HOURGLASS, true, 0); // meteor 35 -> 39
+    game_tick(&g, 2000); assert(g.players[1].health == 61);
+
+    g = fresh(0);
+    game_cast(&g, 2, BNS_SHAPE_CIRCLE, true, 0); // shield 20 -> 22
+    assert(g.players[1].shieldHealth == 22);
+    game_cast(&g, 1, BNS_SHAPE_ZIGZAG, false, 0);
+    game_tick(&g, 450); assert(g.players[1].health == 100 && g.players[1].shieldHealth == 2);
+
+    g = fresh(0);
+    g.players[1].health = 50;
+    game_cast(&g, 2, BNS_SHAPE_TRIANGLE, true, 0); // heal 4 x 5 = 20 -> 6 + 6 + 5 + 5 = 22
+    game_tick(&g, 750); assert(g.players[1].health == 56);
+    game_tick(&g, 3000); assert(g.players[1].health == 72 && !g.players[1].healTicks);
+
+    g = fresh(0);
+    game_cast(&g, 1, BNS_SHAPE_S, true, 0); // poison 6 x 4 = 24 -> 5 + 5 + 4 x 4 = 26
+    game_tick(&g, 1500); assert(g.players[1].health == 95);
+    game_tick(&g, 7000); assert(g.players[1].health == 74 && !g.players[1].poisonTicks);
+
+    g = fresh(0);
+    game_cast(&g, 1, BNS_SHAPE_S, false, 0); // unboosted baseline
+    game_tick(&g, 7000); assert(g.players[1].health == 76);
+
+    g = fresh(0); // the boost doesn't change the mana cost
+    game_cast(&g, 1, BNS_SHAPE_V, true, 0);
+    assert(g.players[0].mana == 30);
+
+    // gold sparks and a chime only for a perfect cast that succeeds
+    g = fresh(1000);
+    game_cast(&g, 1, BNS_SHAPE_V, false, 1000);
+    assert(!(game_take_events(&g) & (1UL << GAME_EVENT_PERFECT)) && g.players[0].perfectMs != 1000);
+    game_cast(&g, 2, BNS_SHAPE_CIRCLE, true, 1000);
+    assert(game_take_events(&g) & (1UL << GAME_EVENT_PERFECT) && g.players[1].perfectMs == 1000);
+    snapshot(&g, 1200, "out/perfect.png");
+    g.players[0].mana = 0; // fizzles: no sparks, no chime
+    game_cast(&g, 1, BNS_SHAPE_V, true, 1300);
+    assert(!(game_take_events(&g) & (1UL << GAME_EVENT_PERFECT)) && g.players[0].perfectMs != 1300);
+}
+
 int main(void) {
     fire_and_shield(); stun(); poison_and_heal(); meteor_and_reset(); scheduling(); interactions();
-    puts("PASS: combat timing, shields, stun, DOT, cleanse/heal, meteor, reset, wraparound, frame independence");
+    perfect_boost();
+    puts("PASS: combat timing, shields, stun, DOT, cleanse/heal, meteor, reset, wraparound, frame independence, perfect boost");
     return 0;
 }

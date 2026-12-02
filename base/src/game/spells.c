@@ -6,7 +6,7 @@ const struct Spell SPELLS[] = {
         .manaCost = 20,
         .healthEffect = -10,
         .shieldHealth = 0,
-        .shape = BNS_SHAPE_TRIANGLE,
+        .shape = BNS_SHAPE_V,
         .symbol = &SPRITE_FIRE
     },
     {
@@ -30,7 +30,7 @@ const struct Spell SPELLS[] = {
         .manaCost = 30,
         .healthEffect = 20,
         .shieldHealth = 0,
-        .shape = BNS_SHAPE_V,
+        .shape = BNS_SHAPE_TRIANGLE,
         .symbol = &SPRITE_HEAL
     },
     { ATTACK, 30, 0, 0, BNS_SHAPE_S, &SPRITE_POISON },

@@ -26,6 +26,7 @@ static const cue_t CUES[GAME_EVENT_COUNT] = {
     [GAME_EVENT_POISON_HIT]     = {&SOUND_FIZZLE, 180, 2, 20},
     [GAME_EVENT_METEOR_CAST]    = {&SOUND_ZAP_CAST, 220, 3, 6},
     [GAME_EVENT_METEOR_HIT]     = {&SOUND_FIRE_HIT, 256, 4, 6},
+    [GAME_EVENT_PERFECT]        = {&SOUND_PERFECT, 170, 2, 0}, // over the spell's own cast sound
 };
 
 static uint32_t random_state = 0x2F6E2B1U;

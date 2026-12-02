@@ -33,7 +33,7 @@ void output_init(void) {
     state = WAIT_SYNC;
 }
 
-bool output_send(uint8_t wand_id, bns_shape_t shape) {
+bool output_send(uint8_t wand_id, bns_shape_t shape, bool perfect) {
     if (wand_id < 1 || wand_id > 2 || (unsigned)shape >= BNS_SHAPE_COUNT) {
         return false;
     }
@@ -42,7 +42,7 @@ bool output_send(uint8_t wand_id, bns_shape_t shape) {
         .version = BNS_PROTOCOL_VERSION,
         .wand_id = wand_id,
         .seq = next_sequence++,
-        .shape = (uint8_t)shape,
+        .shape = (uint8_t)(shape | (perfect && shape != BNS_SHAPE_NONE ? BNS_SHAPE_PERFECT : 0U)),
     };
     const uint8_t *bytes = (const uint8_t *)&outgoing;
     XMC_UART_CH_Transmit(usic_0_ch_0_HW, BNS_UART_SYNC);
@@ -80,7 +80,8 @@ bool output_poll(bns_packet_t *out) {
             break;
         case READ_SHAPE:
             state = WAIT_SYNC;
-            if (byte > BNS_SHAPE_NONE && byte < BNS_SHAPE_COUNT) {
+            if ((byte & BNS_SHAPE_MASK) > BNS_SHAPE_NONE && (byte & BNS_SHAPE_MASK) < BNS_SHAPE_COUNT &&
+                (byte & ~(BNS_SHAPE_MASK | BNS_SHAPE_PERFECT)) == 0) {
                 packet.shape = byte;
                 *out = packet;
                 return true;

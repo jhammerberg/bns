@@ -12,11 +12,11 @@ constexpr uint8_t SUB_CHANNEL = 100;
 constexpr size_t SENDER_SLOTS = 4;
 
 constexpr const char *SHAPE_NAMES[BNS_SHAPE_COUNT] = {
-    "none", "triangle", "zigzag", "circle", "v",
+    "none", "triangle", "zigzag", "circle", "v", "s", "hourglass",
 };
 // Keep the shape-to-spell mapping in sync with base/src/game/spells.c.
 constexpr const char *SPELL_NAMES[BNS_SHAPE_COUNT] = {
-    nullptr, "Fireball", "Lightning", "Shield", "Heal",
+    nullptr, "Heal", "Lightning", "Shield", "Fireball", "Poison", "Meteor",
 };
 
 enum class FrameField { Sync, Version, Wand, Sequence, Shape };
@@ -69,7 +69,8 @@ static void parseByte(Sender &sender, uint8_t byte) {
       break;
     case FrameField::Shape:
       sender.field = FrameField::Sync;
-      if (byte > BNS_SHAPE_NONE && byte < BNS_SHAPE_COUNT) {
+      if ((byte & BNS_SHAPE_MASK) > BNS_SHAPE_NONE && (byte & BNS_SHAPE_MASK) < BNS_SHAPE_COUNT &&
+          (byte & ~(BNS_SHAPE_MASK | BNS_SHAPE_PERFECT)) == 0) {
         sender.packet.shape = byte;
         xQueueSend(spellQueue, &sender.packet, 0);
       }
@@ -122,7 +123,10 @@ void loop() {
 
   bns_packet_t packet;
   if (xQueueReceive(spellQueue, &packet, pdMS_TO_TICKS(100)) == pdTRUE) {
-    Serial.printf("Received %s from wand %u seq=%u shape=%s\n", SPELL_NAMES[packet.shape],
-                  unsigned(packet.wand_id), unsigned(packet.seq), SHAPE_NAMES[packet.shape]);
+    // the simulator's --serial reads this line, including " perfect"
+    const uint8_t shape = packet.shape & BNS_SHAPE_MASK;
+    Serial.printf("Received %s from wand %u seq=%u shape=%s%s\n", SPELL_NAMES[shape],
+                  unsigned(packet.wand_id), unsigned(packet.seq), SHAPE_NAMES[shape],
+                  packet.shape & BNS_SHAPE_PERFECT ? " perfect" : "");
   }
 }

@@ -30,11 +30,16 @@ typedef enum {
     BNS_SHAPE_COUNT
 } bns_shape_t;
 
+/* The shape byte's top bit marks a near-perfect gesture (+10% spell effect).
+ * Shape IDs stay below 0x80, so a flagged byte can never equal BNS_UART_SYNC. */
+#define BNS_SHAPE_PERFECT 0x80u
+#define BNS_SHAPE_MASK    0x7Fu
+
 typedef struct __attribute__((packed)) {
     uint8_t version;   /* BNS_PROTOCOL_VERSION */
     uint8_t wand_id;   /* 1 or 2 */
     uint8_t seq;       /* increments per packet; receiver drops repeats */
-    uint8_t shape;     /* bns_shape_t */
+    uint8_t shape;     /* bns_shape_t, optionally | BNS_SHAPE_PERFECT */
 } bns_packet_t;
 
 #ifdef __cplusplus
