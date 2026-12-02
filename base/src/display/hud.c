@@ -2,6 +2,9 @@
 #include "hub75_text.h"
 #include "spells.h"
 #include "sprite.h"
+#include "anim_assets.h"
+#include "fx.h"
+#include "game.h"
 
 // Bar showing value/max: white background, `color` fill. Any value above 0
 // shows at least one pixel so it never looks empty when it isn't.
@@ -77,10 +80,69 @@ void draw_spell_row(const struct Player *player) {
     }
 }
 
-void draw_victory_screen(int result) {
-    hub75_draw_text(result > 0 ? "YOU WON!:)" : result < 0 ? "YOU LOST:(" : "DRAW!", 3, 18, HUB75_WHITE, HUB75_BLACK);
-    hub75_draw_text_small("Cast to", 18, 44, HUB75_WHITE, HUB75_BLACK);
-    hub75_draw_text_small("play again", 12, 50, HUB75_WHITE, HUB75_BLACK);
+// Reuse the castle pixels in flash. Falling columns and particles are computed
+// from elapsed time, with no extra animation frames or persistent state.
+static void end_castle(bool fallen, uint32_t elapsed) {
+    const anim_sprite_t *castle = &ANIM_CASTLE;
+    const uint8_t *pixels = ANIM_CASTLE_IDLE->frames[0];
+    for (int col = 0; col < castle->width; ++col) {
+        const uint32_t delay = 120U + fx_hash(31, (uint32_t)col / 3U) % 280U;
+        uint32_t fall = fallen && elapsed > delay ? elapsed - delay : 0;
+        if (fall > 900U) fall = 900U;
+        const int drop = (int)(fall * fall / 24000U);
+        const int floor = 43 - (int)(fx_hash(19, (uint32_t)col) % 3U);
+        for (int row = 1; row < castle->height; ++row) {
+            const uint8_t index = pixels[row * castle->width + col];
+            if (!index) continue;
+            int y = 22 + row + drop;
+            hub75_color_t color = castle->palette[index];
+            if (fallen && y >= floor) {
+                y = floor;
+                color = HUB75_RGB(5 + col % 3, 5 + col % 3, 6 + col % 3);
+            }
+            hub75_set_pixel(17 + col, y, color);
+        }
+    }
+}
+
+void draw_victory_screen(int result, uint32_t elapsed_ms) {
+    const hub75_color_t gold = HUB75_RGB(15, 11, 2);
+    const hub75_color_t accent = result > 0 ? gold : result < 0 ? HUB75_RGB(13, 4, 3) : HUB75_CYAN;
+    hub75_draw_text(result > 0 ? "VICTORY" : result < 0 ? "DEFEAT" : "DRAW",
+                    result > 0 ? 11 : result < 0 ? 14 : 20, 4, accent, HUB75_BLACK);
+    hub75_fill_rect(10, 14, 44, 1, accent);
+    hub75_fill_rect(12, 44, 40, 2, HUB75_RGB(3, 3, 4));
+    end_castle(result < 0, elapsed_ms);
+
+    if (result > 0) {
+        // Raise a gold pennant, then keep its tip fluttering.
+        const uint32_t rise = elapsed_ms < 1000U ? elapsed_ms : 1000U;
+        const int flag_y = 27 - (int)(rise * 10U / 1000U);
+        hub75_fill_rect(31, 17, 1, 13, HUB75_RGB(9, 8, 6));
+        hub75_fill_rect(32, flag_y, 5, 3, gold);
+        hub75_fill_rect(37, flag_y + (int)((elapsed_ms / 180U) % 2U), 2, 2, gold);
+        for (uint32_t i = 0; i < 10; ++i) {
+            const uint32_t h = fx_hash(72, i);
+            const uint32_t phase = (elapsed_ms % 1600U + i * 157U) % 1600U;
+            const int x = 8 + (int)(h % 48U);
+            const int y = 39 - (int)(phase / 75U);
+            hub75_set_pixel(x, y, phase < 1100U ? gold : HUB75_RGB(5, 3, 0));
+            if (phase < 180U) hub75_set_pixel(x + 1, y, HUB75_WHITE);
+        }
+    } else if (result < 0 && elapsed_ms > 450U) {
+        // Small smoke puffs rise from the ruins without touching the title.
+        for (uint32_t i = 0; i < 6; ++i) {
+            const uint32_t age = (elapsed_ms - 450U + i * 217U) % 1800U;
+            const int x = 21 + (int)(fx_hash(8, i) % 22U) + (int)(age / 600U);
+            const int y = 40 - (int)(age / 90U);
+            const int shade = 5 - (int)(age / 450U);
+            hub75_fill_rect(x, y, 3, 2, HUB75_RGB(shade, shade, shade + 1));
+        }
+    }
+    if (elapsed_ms >= RESTART_LOCKOUT_MS) {
+        hub75_draw_text_small("Cast to", 18, 51, HUB75_WHITE, HUB75_BLACK);
+        hub75_draw_text_small("play again", 12, 57, HUB75_WHITE, HUB75_BLACK);
+    }
 }
 
 // Digits in the 5x8 font only use the top 7 rows, so center a 5x7 glyph.

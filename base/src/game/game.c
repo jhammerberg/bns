@@ -208,7 +208,8 @@ static void draw_view(const game_t *game, uint32_t viewer, uint32_t now_ms) {
         draw_game(me, &game->players[1U - viewer], now_ms);     // HUD on top
         break;
     case PHASE_OVER:
-        draw_victory_screen(me->health > 0 ? 1 : game->players[1U - viewer].health > 0 ? -1 : 0);
+        draw_victory_screen(me->health > 0 ? 1 : game->players[1U - viewer].health > 0 ? -1 : 0,
+                            now_ms - game->phase_start_ms);
         break;
     }
 }

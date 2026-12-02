@@ -55,7 +55,7 @@ void draw_opponent_health_bar(int health);
 // spell symbols + shapes; a shape is white if affordable, red if not
 void draw_spell_row(const struct Player *player);
 
-void draw_victory_screen(int result); // positive = won, negative = lost, zero = draw
+void draw_victory_screen(int result, uint32_t elapsed_ms); // positive = won, negative = lost, zero = draw
 void draw_countdown_number(char num);
 
 // in-game HUD (health, mana, spell row) for `player`, with `opponent` as the
