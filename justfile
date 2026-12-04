@@ -45,6 +45,12 @@ flash target: (build target)
     cd {{target}} && make program -j8
     echo "flashed: {{target}}."
 
+# Flash the feature showcase (base/src/showcase.c): every spell and round
+# transition in a loop, no wands needed. `just flash base` puts the game back.
+showcase:
+    cd base && make build -j8 DEFINES="HUB75_PANELS=2 BNS_SHOWCASE=1"
+    cd base && make program -j8 DEFINES="HUB75_PANELS=2 BNS_SHOWCASE=1"
+
 # Regenerate base/src/assets/anim_assets.c from art/*.sprite
 sprites:
     python3 tools/gen_sprites.py

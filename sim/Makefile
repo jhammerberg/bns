@@ -34,6 +34,14 @@ shot: $(BIN)
 watch:
 	@PANELS=$(PANELS) ./watch.sh
 
+# Scripted run through every game feature (base/src/showcase.c), two panels.
+showcase: build/bns-sim-showcase
+	@./build/bns-sim-showcase $(if $(filter command line,$(origin SECONDS)),--seconds $(SECONDS))
+
+build/bns-sim-showcase: $(SIM_SRCS) $(FW_SRCS) $(HEADERS) Makefile
+	@mkdir -p build
+	$(CC) $(subst -DHUB75_PANELS=$(PANELS),-DHUB75_PANELS=2,$(CFLAGS)) -DBNS_SHOWCASE=1 -o $@ $(SIM_SRCS) $(FW_SRCS)
+
 $(BIN): $(SIM_SRCS) $(FW_SRCS) $(HEADERS) Makefile
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ $(SIM_SRCS) $(FW_SRCS)
@@ -75,4 +83,4 @@ build/test_encode: test_encode.c $(SRC_DIR)/display/hub75_encode.c $(HEADERS)
 clean:
 	rm -rf build out
 
-.PHONY: run shot watch test clean
+.PHONY: run shot watch showcase test clean

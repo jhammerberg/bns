@@ -12,6 +12,7 @@
 #include "game_audio.h"
 #include "hub75.h"
 #include "input.h"
+#include "showcase.h"
 #include "stats.h"
 #include "timer.h"
 
@@ -46,6 +47,9 @@ int main(void) {
 
     static game_t game;
     game_init(&game, millis());
+#if BNS_SHOWCASE
+    showcase_init(millis());
+#endif
 
     for (;;) {
         const uint32_t start_us = micros();
@@ -53,11 +57,21 @@ int main(void) {
 
         bns_packet_t pkt;
         while (input_poll(&pkt)) {
+#if BNS_SHOWCASE
+            (void)pkt; // the script plays both wands
+#else
             game_cast(&game, pkt.wand_id, (bns_shape_t)(pkt.shape & BNS_SHAPE_MASK),
                       (pkt.shape & BNS_SHAPE_PERFECT) != 0, now);
+#endif
         }
+#if BNS_SHOWCASE
+        showcase_update(&game, now);
+#endif
         game_tick(&game, now);
         game_audio_play(game_take_events(&game));
+#if BNS_SHOWCASE
+        if (!showcase_draw(now))
+#endif
         game_draw(&game, now);
 
         stats_game_time(micros() - start_us);
