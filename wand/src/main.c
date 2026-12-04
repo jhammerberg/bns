@@ -41,7 +41,7 @@ void SysTick_Handler(void) {
     }
 }
 
-#if BNS_DEBUG_UART
+#if BNS_DEBUG_UART || defined(BNS_CAPTURE_TEMPLATES)
 // Optional text logs share the UART with the binary packets.
 int _write(int file, char *ptr, int len) {
     (void)file;
@@ -69,6 +69,10 @@ static bns_shape_t protocol_shape(shape_id_t shape) {
         return BNS_SHAPE_CIRCLE;
     case SHAPE_V:
         return BNS_SHAPE_V;
+    case SHAPE_S:
+        return BNS_SHAPE_S;
+    case SHAPE_HOURGLASS:
+        return BNS_SHAPE_HOURGLASS;
     default:
         return BNS_SHAPE_NONE;
     }
@@ -76,6 +80,23 @@ static bns_shape_t protocol_shape(shape_id_t shape) {
 
 static void finish_stroke(uint32_t held_ms) {
     led(false);
+#ifdef BNS_CAPTURE_TEMPLATES
+    _Static_assert(BNS_CAPTURE_TEMPLATES == 1 || BNS_CAPTURE_TEMPLATES == 2,
+                   "Use capture mode 1 for S or 2 for hourglass");
+    shape_point_t pts[SHAPE_POINTS];
+    if (!shape_normalize_stroke(&stroke, pts)) {
+        puts("Stroke too short or too small. Try again.");
+        return;
+    }
+    printf("{%s, {", BNS_CAPTURE_TEMPLATES == 1 ? "SHAPE_S" : "SHAPE_HOURGLASS");
+    for (int i = 0; i < SHAPE_POINTS; ++i) {
+        // Emit C float literals without requiring floating-point printf on the MCU.
+        printf("%s{%de-4f, %de-4f}", i ? ", " : "",
+               (int)(pts[i].x * 10000), (int)(pts[i].y * 10000));
+    }
+    puts("}},");
+    return;
+#endif
     const uint32_t start = BNS_DEBUG_UART ? ms_ticks : 0;
     const shape_result_t result = shape_recognize(&stroke);
     if (BNS_DEBUG_UART) {
