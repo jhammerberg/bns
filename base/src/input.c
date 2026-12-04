@@ -65,7 +65,7 @@ bool input_poll(bns_packet_t *out) {
         }
         in_frame = false;
         bns_packet_t pkt;
-        __builtin_memcpy(&pkt, frame, sizeof pkt);
+        memcpy(&pkt, frame, sizeof pkt);
         const bool ok = packet_valid(&pkt);
         stats_packet(ok);
         if (ok) {

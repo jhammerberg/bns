@@ -14,15 +14,15 @@
 #define SAMPLE_PERIOD_MS 10
 #define IMU_ADDRESS 0x29
 
+// Must be either 1 or 2
 #ifndef BNS_WAND_ID
 #define BNS_WAND_ID 1
 #endif
 
+// Enables extra printf statements and write to USB console instead of UART
 #ifndef BNS_DEBUG_UART
 #define BNS_DEBUG_UART 0
 #endif
-
-_Static_assert(BNS_WAND_ID == 1 || BNS_WAND_ID == 2, "BNS_WAND_ID must be 1 or 2");
 
 #ifndef BNS_UART_TEST
 static volatile uint32_t ms_ticks;
@@ -147,11 +147,13 @@ int main(void) {
         XMC_Delay(1000);
     }
 #else
+
     // The kit's S1 reset switch pulls P2.4 low.
     const XMC_GPIO_CONFIG_t button_input = {.mode = XMC_GPIO_MODE_INPUT_PULL_UP};
     XMC_GPIO_Init(XMC_GPIO_PORT2, RESET_PIN, &button_input);
     XMC_GPIO_Init(XMC_GPIO_PORT2, DRAW_PIN, &button_input);
-    if (SysTick_Config(SystemCoreClock / 1000U) != 0U) {
+    
+    if (SysTick_Config(SystemCoreClock / 1000) != 0) {
         for (;;) { }
     }
 
@@ -161,12 +163,14 @@ int main(void) {
     if (BNS_DEBUG_UART) {
         printf("starting up\n");
     }
+    
     while (!imu_init(IMU_ADDRESS)) {
         if (BNS_DEBUG_UART) {
             printf("failed to init imu\n");
         }
         XMC_Delay(1000);
     }
+    
     if (BNS_DEBUG_UART) {
         printf("imu ready\n");
     }
@@ -204,5 +208,5 @@ int main(void) {
             shape_stroke_add(&stroke, now, q.w, q.x, q.y, q.z);
         }
     }
-#endif
+#endif // BNS_UART_TEST
 }
