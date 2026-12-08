@@ -205,7 +205,7 @@ static void statuses(const struct Player *p, bool own, uint32_t now) {
         p->stunned ? p->stunUntil - now : 0,
         p->healTicks ? p->healNext - now + (p->healTicks - 1U) * 750U : 0,
     };
-    const uint32_t duration[] = {6000, 1000, 3000};
+    const uint32_t duration[] = {6000, 2000, 3000};
     for (int i = 0; i < 3; ++i) {
         if (!active[i]) continue;
         hub75_fill_rect(x - 1, row - 1, 7, 8, HUB75_BLACK);
@@ -225,7 +225,7 @@ static void statuses(const struct Player *p, bool own, uint32_t now) {
     }
     if (p->shieldActive) {
         const int y = own ? OWN_Y + 21 : FAR_Y + 9;
-        hub75_fill_rect(CENTER_X - 8, y, p->shieldHealth * 16 / 20, 1, HUB75_CYAN);
+        hub75_fill_rect(CENTER_X - 8, y, p->shieldHealth * 16 / 25, 1, HUB75_CYAN);
     }
 }
 

@@ -48,8 +48,8 @@ typedef enum {
 #define LIGHTNING_TOTAL_MS  1100
 #define POISON_FLIGHT_MS    500
 #define POISON_TOTAL_MS     1000
-#define METEOR_FLIGHT_MS    2000
-#define METEOR_TOTAL_MS     2800
+#define METEOR_FLIGHT_MS    3500
+#define METEOR_TOTAL_MS     4300
 #define MAX_EFFECTS         8
 
 typedef struct {
