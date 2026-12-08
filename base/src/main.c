@@ -41,7 +41,6 @@ int main(void) {
         } // initialization errors leave OE high (blank)
     }
     audio_out_init(); // PCM5102 DAC, plays from interrupts
-    game_audio_start_music();
     printf("bns base up\n");
 
     static game_t game;
@@ -57,6 +56,7 @@ int main(void) {
                       (pkt.shape & BNS_SHAPE_PERFECT) != 0, now);
         }
         game_tick(&game, now);
+        game_audio_set_menu_music(game.phase == PHASE_MENU);
         game_audio_play(game_take_events(&game));
         game_draw(&game, now);
 

@@ -21,7 +21,12 @@ static uint32_t output_rate = SOUND_RATE;
 static uint32_t master = MIXER_FULL;
 
 // written by the game loop (head) and the renderer (tail) only
-static mixer_request_t queue[MIXER_QUEUE];
+typedef struct {
+    mixer_request_t request;
+    bool stop;
+} mixer_command_t;
+
+static mixer_command_t queue[MIXER_QUEUE];
 static uint32_t queue_head, queue_tail;
 
 void mixer_init(uint32_t output_hz, uint32_t master_volume) {
@@ -33,14 +38,22 @@ void mixer_init(uint32_t output_hz, uint32_t master_volume) {
     start_count = queue_head = queue_tail = 0;
 }
 
-bool mixer_play(const mixer_request_t *request) {
+static bool enqueue(mixer_command_t command) {
     const uint32_t head = queue_head;
     if (head - __atomic_load_n(&queue_tail, __ATOMIC_ACQUIRE) == MIXER_QUEUE) {
         return false;
     }
-    queue[head % MIXER_QUEUE] = *request;
+    queue[head % MIXER_QUEUE] = command;
     __atomic_store_n(&queue_head, head + 1U, __ATOMIC_RELEASE);
     return true;
+}
+
+bool mixer_play(const mixer_request_t *request) {
+    return enqueue((mixer_command_t){.request = *request});
+}
+
+bool mixer_stop(const sound_t *sound) {
+    return enqueue((mixer_command_t){.request.sound = sound, .stop = true});
 }
 
 // a free voice, else the oldest of the lowest priority, else NULL
@@ -62,8 +75,15 @@ static voice_t *pick_voice(uint8_t priority) {
 
 static void start_queued(void) {
     while (queue_tail != __atomic_load_n(&queue_head, __ATOMIC_ACQUIRE)) {
-        const mixer_request_t r = queue[queue_tail % MIXER_QUEUE];
+        const mixer_command_t command = queue[queue_tail % MIXER_QUEUE];
+        const mixer_request_t r = command.request;
         __atomic_store_n(&queue_tail, queue_tail + 1U, __ATOMIC_RELEASE);
+        if (command.stop) {
+            for (uint32_t i = 0; i < MIXER_VOICES; ++i) {
+                if (voices[i].sound == r.sound) voices[i].sound = NULL;
+            }
+            continue;
+        }
         voice_t *v = r.sound != NULL && r.sound->count > 0 ? pick_voice(r.priority) : NULL;
         if (v != NULL) {
             *v = (voice_t){

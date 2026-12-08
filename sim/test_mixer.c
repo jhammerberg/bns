@@ -32,6 +32,17 @@ int main(void) {
     for (int i = 1000; i < 1200; ++i) CHECK(out[i] == 0);
     CHECK(mixer_active_voices() == 0);
 
+    // Leaving the menu stops the loop while a simultaneous effect keeps playing.
+    CHECK(mixer_play(&(mixer_request_t){&LOUD, MIXER_FULL, MIXER_FULL, 1, true}));
+    mixer_render(out, 1200);
+    CHECK(out[1199] == loud[199]);
+    CHECK(play(&RAMP, MIXER_FULL, MIXER_FULL, 0));
+    mixer_render(out, 1);
+    CHECK(mixer_stop(&LOUD));
+    mixer_render(out, 20);
+    for (int i = 0; i < 20; ++i) CHECK(out[i] == ramp[i + 1]);
+    CHECK(mixer_active_voices() == 1);
+
     // output twice as fast: interpolated; pitch 2x: every other sample
     mixer_init(SOUND_RATE * 2, MIXER_FULL);
     play(&RAMP, MIXER_FULL, MIXER_FULL, 0);
