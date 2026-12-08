@@ -1,7 +1,10 @@
 Game and spells
 ===============
 
-Two players start each round at 100 health and 5 displayed mana. Maximum mana
+Both panels show the open Baud and Sorcery spellbook on startup. Either player
+can cast any recognized spell to flip the book shut and begin the countdown.
+Two players start each round at
+100 health and 5 displayed mana. Maximum mana
 is 10; regeneration is 0.5 per second. Internally, one displayed mana is 10 units.
 The board and simulator count down 3-2-1 before every round, including replays
 after draws and the first round of a new match. Casts are ignored during the
@@ -16,8 +19,8 @@ from the winning castle into its score. At 1.05 seconds the displayed point
 increments and briefly enlarges on both panels. The losing castle briefly dims
 and recovers intact. Draws leave the score unchanged. Match results keep the flag and gold celebration for
 the winner and the collapsing castle and smoke for the loser. Only the match
-winner gets the VICTORY title. After a match, either player can cast after the
-same two-second delay to start a new match at 0-0.
+winner gets the VICTORY title. After five seconds on the final result screen,
+both panels return to the menu. The next cast starts a fresh match at 0-0.
 
 | Spell | Gesture | Mana | Effect |
 | --- | --- | ---: | --- |

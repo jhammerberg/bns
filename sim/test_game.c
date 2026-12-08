@@ -9,6 +9,8 @@
 static game_t fresh(uint32_t now) {
     game_t g;
     game_init(&g, now);
+    assert(g.phase == PHASE_MENU);
+    game_cast(&g, 1, BNS_SHAPE_V, false, now);
     assert(g.phase == PHASE_PLAYING);
     assert(g.players[0].mana == 50 && g.players[1].mana == 50);
     return g;
@@ -302,6 +304,11 @@ static void best_of_three(void) {
             game_cast(&g, 2, BNS_SHAPE_V, false, now + RESTART_LOCKOUT_MS - 1);
             assert(g.phase == PHASE_OVER);
             now += RESTART_LOCKOUT_MS;
+            if (r == rounds - 1) {
+                now += MATCH_RESULT_MS - RESTART_LOCKOUT_MS;
+                game_tick(&g, now);
+                assert(g.phase == PHASE_MENU);
+            }
             game_cast(&g, 1, BNS_SHAPE_V, false, now);
             assert(g.phase == PHASE_PLAYING);
             assert(g.wins[0] == (r == rounds - 1 ? 0 : w0));
