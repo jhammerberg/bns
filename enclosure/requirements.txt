@@ -1,3 +1,0 @@
-numpy
-manifold3d
-trimesh
