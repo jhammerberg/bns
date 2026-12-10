@@ -210,9 +210,76 @@ void draw_victory_screen(int result, uint32_t elapsed_ms, bool match_over) {
             hub75_fill_rect(x, y, 3, 2, HUB75_RGB(shade, shade, shade + 1));
         }
     }
-    if (elapsed_ms >= RESTART_LOCKOUT_MS) {
+    if (!match_over && elapsed_ms >= RESTART_LOCKOUT_MS) {
         hub75_draw_text_small("Cast for", 16, 51, HUB75_WHITE, HUB75_BLACK);
-        hub75_draw_text_small(match_over ? "new match" : "next round", match_over ? 14 : 12, 57, HUB75_WHITE, HUB75_BLACK);
+        hub75_draw_text_small("next round", 12, 57, HUB75_WHITE, HUB75_BLACK);
+    }
+}
+
+// Draw a leaf one column at a time. Its top and bottom edges curl into
+// the binding, even when it is foreshortened during the page turn.
+static void book_leaf(int direction, int width, int lift, bool cover) {
+    const hub75_color_t leather = HUB75_RGB(5, 2, 7);
+    const hub75_color_t gold = HUB75_RGB(15, 10, 3);
+    for (int i = 0; i < width; ++i) {
+        const int x = direction < 0 ? 31 - i : 32 + i;
+        const int across = i * 30 / width;
+        const int arch = across < 15 ? across : 30 - across;
+        const int y = 13 - arch / 4 - lift * across / 30;
+        hub75_fill_rect(x, y, 1, 32, leather);
+        if (cover) {
+            if (across == 2 || across == 27) hub75_fill_rect(x, y + 2, 1, 28, gold);
+            if (across >= 2 && across <= 27) {
+                hub75_set_pixel(x, y + 2, gold);
+                hub75_set_pixel(x, y + 29, gold);
+            }
+        } else if (across < 29) {
+            hub75_fill_rect(x, y + 1, 1, 28, across < 2 ? HUB75_RGB(10, 7, 4) : HUB75_RGB(15, 13, 8));
+            hub75_set_pixel(x, y + 30, HUB75_RGB(10, 7, 4));
+        }
+    }
+}
+
+void draw_main_menu(uint32_t closing_ms) {
+    const hub75_color_t paper = HUB75_RGB(15, 13, 8);
+    const hub75_color_t ink = HUB75_RGB(4, 1, 5);
+    const hub75_color_t gold = HUB75_RGB(15, 10, 3);
+    const hub75_color_t ribbon = HUB75_RGB(8, 1, 3);
+
+    // Hold the shut book briefly so its gilded cover reads before the "3".
+    const uint32_t turn_ms = BOOK_CLOSE_MS - 120U;
+    const int travel = closing_ms >= turn_ms ? 60 : (int)(60U * closing_ms / turn_ms);
+    const int edge = travel - 30;
+    const int lift = (30 - (edge < 0 ? -edge : edge)) / 4;
+
+    hub75_fill_rect(33, 40, 4, 9, ribbon);
+    hub75_set_pixel(33, 49, ribbon);
+    hub75_set_pixel(36, 49, ribbon);
+    book_leaf(1, 30, 0, false);
+    hub75_draw_text_small("Sorcery", 33, 23, ink, paper);
+    hub75_fill_rect(40, 32, 11, 1, ribbon);
+    hub75_set_pixel(45, 31, ribbon);
+    hub75_set_pixel(45, 33, ribbon);
+
+    if (edge < 0) {
+        book_leaf(-1, -edge, lift, false);
+        if (edge <= -25) hub75_draw_text("Baud", 31 + edge + 3, 20, ink, paper);
+        if (travel == 0) {
+            hub75_fill_rect(27, 29, 9, 11, ribbon);
+            hub75_draw_char('&', 29, 31, gold, ribbon);
+            hub75_draw_text_small("cast to begin", 6, 55, HUB75_WHITE, HUB75_BLACK);
+        }
+    } else {
+        book_leaf(1, edge, lift, true);
+        if (edge >= 12) {
+            // A four-point gilt star stamped into the leather.
+            const int center = 32 + edge / 2;
+            for (int y = -5; y <= 5; ++y) {
+                const int distance = y < 0 ? -y : y;
+                const int radius = distance == 0 ? edge / 6 : (5 - distance) / 2;
+                hub75_fill_rect(center - radius, 25 + y, 2 * radius + 1, 1, gold);
+            }
+        }
     }
 }
 

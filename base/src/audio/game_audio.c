@@ -54,12 +54,17 @@ void game_audio_play(uint32_t events) {
     }
 }
 
-void game_audio_start_music(void) {
-    mixer_play(&(mixer_request_t) {
+void game_audio_set_menu_music(bool enabled) {
+    static bool playing;
+    if (enabled == playing) return;
+
+    const mixer_request_t music = {
         .sound = &SOUND_MUSIC,
         .volume = 100,
         .pitch = MIXER_FULL,
         .priority = UINT8_MAX,
         .loop = true,
-    });
+    };
+    // Retry next frame if the audio queue was full.
+    if (enabled ? mixer_play(&music) : mixer_stop(&SOUND_MUSIC)) playing = enabled;
 }

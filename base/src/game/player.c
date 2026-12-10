@@ -62,7 +62,7 @@ void receiveSpell(struct Player *p, struct Spell spell, bool boosted, uint32_t n
     const int hit = damage(p, spell_boost(-spell.healthEffect, boosted), now);
     if (hit && spell.shape == BNS_SHAPE_ZIGZAG) {
         p->stunned = true;
-        p->stunUntil = now + 1000U;
+        p->stunUntil = now + 2000U;
     }
 }
 

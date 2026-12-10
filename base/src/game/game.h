@@ -2,7 +2,8 @@
 // main.c calls game_cast() for each wand shape, then game_tick() and
 // game_draw() once per frame, then hub75_present().
 //
-//   COUNTDOWN --3 s--> PLAYING --someone at 0 health--> OVER --cast--> COUNTDOWN
+// A menu cast starts the countdown. Between rounds a cast continues the
+// match. The final result returns to the menu after MATCH_RESULT_MS.
 
 #ifndef GAMES_H
 #define GAMES_H
@@ -18,11 +19,15 @@
 #endif
 
 #define COUNTDOWN_MS       3000
+#define BOOK_CLOSE_MS       720U
 #define MANA_REGEN_MS      1000 // +MANA_REGEN_RATE mana this often
 #define RESTART_LOCKOUT_MS 2000 // game-over screen ignores casts this long
+#define MATCH_RESULT_MS    5000
 #define MATCH_WINS_REQUIRED 2
 
 typedef enum {
+    PHASE_MENU,
+    PHASE_BOOK_CLOSING,
     PHASE_COUNTDOWN,
     PHASE_PLAYING,
     PHASE_OVER,
@@ -43,8 +48,8 @@ typedef enum {
 #define LIGHTNING_TOTAL_MS  1100
 #define POISON_FLIGHT_MS    500
 #define POISON_TOTAL_MS     1000
-#define METEOR_FLIGHT_MS    2000
-#define METEOR_TOTAL_MS     2800
+#define METEOR_FLIGHT_MS    3500
+#define METEOR_TOTAL_MS     4300
 #define MAX_EFFECTS         8
 
 typedef struct {
@@ -95,12 +100,12 @@ typedef struct {
 uint32_t effect_impact_ms(const effect_t *effect);
 uint32_t effect_total_ms(const effect_t *effect);
 
-// start a new match at 0-0 (countdown first, unless GAME_COUNTDOWN is 0)
+// Open the main menu with a fresh match score.
 void game_init(game_t *game, uint32_t now_ms);
 
 // wand `wand_id` (1 or 2) drew `shape`. During play this casts, 10% stronger
 // if `perfect` (a near-perfect gesture); on the game-over screen it starts the
-// next round, or a new match once either player has two wins.
+// next round between rounds. A menu cast starts a fresh match.
 void game_cast(game_t *game, uint8_t wand_id, bns_shape_t shape, bool perfect, uint32_t now_ms);
 
 // Advance countdown, impacts, status effects and mana chronologically; check end of game.

@@ -34,6 +34,9 @@ void mixer_init(uint32_t output_hz, uint32_t master_volume);
 // queue a sound; false if the queue is full (the sound is dropped)
 bool mixer_play(const mixer_request_t *request);
 
+// Queue a stop for all voices playing this sound. Returns false if full.
+bool mixer_stop(const sound_t *sound);
+
 // produce the next `count` output samples
 void mixer_render(int16_t *out, uint32_t count);
 

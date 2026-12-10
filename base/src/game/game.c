@@ -96,15 +96,25 @@ static void start_round(game_t *game, uint32_t now_ms) {
 
 void game_init(game_t *game, uint32_t now_ms) {
     *game = (game_t){0};
-    start_round(game, now_ms);
+    enter(game, PHASE_MENU, now_ms);
 }
 
 void game_cast(game_t *game, uint8_t wand_id, bns_shape_t shape, bool perfect, uint32_t now_ms) {
     if (wand_id < 1 || wand_id > 2 || !spellForShape(shape)) {
         return;
     }
+    // The frame tick leaves the final result after five seconds. Consume all
+    // casts polled on that result frame before the menu is shown.
+    if (game->phase == PHASE_OVER && match_over(game)) {
+        return;
+    }
     game_tick(game, now_ms); // resolve due hits/stun expiration before accepting input
     switch (game->phase) {
+    case PHASE_MENU:
+        if (GAME_COUNTDOWN) enter(game, PHASE_BOOK_CLOSING, now_ms);
+        else start_round(game, now_ms);
+        break;
+    case PHASE_BOOK_CLOSING:
     case PHASE_COUNTDOWN:
         break; // too early
     case PHASE_PLAYING: {
@@ -133,9 +143,8 @@ void game_cast(game_t *game, uint8_t wand_id, bns_shape_t shape, bool perfect, u
         break;
     }
     case PHASE_OVER:
-        if (now_ms - game->phase_start_ms >= RESTART_LOCKOUT_MS) {
-            if (match_over(game)) game_init(game, now_ms);
-            else start_round(game, now_ms);
+        if (!match_over(game) && now_ms - game->phase_start_ms >= RESTART_LOCKOUT_MS) {
+            start_round(game, now_ms);
         }
         break;
     }
@@ -150,6 +159,13 @@ static void regen_mana(struct Player *p) {
 
 void game_tick(game_t *game, uint32_t now_ms) {
     switch (game->phase) {
+    case PHASE_MENU:
+        break;
+    case PHASE_BOOK_CLOSING:
+        if (now_ms - game->phase_start_ms >= BOOK_CLOSE_MS) {
+            start_round(game, now_ms);
+        }
+        break;
     case PHASE_COUNTDOWN:
         if (now_ms - game->phase_start_ms >= COUNTDOWN_MS) {
             enter(game, PHASE_PLAYING, now_ms);
@@ -202,7 +218,10 @@ void game_tick(game_t *game, uint32_t now_ms) {
         if (game->phase == PHASE_PLAYING) game->last_update_ms = now_ms;
         break;
     case PHASE_OVER:
-        break; // waits for a cast (game_cast)
+        if (match_over(game) && now_ms - game->phase_start_ms >= MATCH_RESULT_MS) {
+            game_init(game, now_ms);
+        }
+        break;
     }
 }
 
@@ -211,6 +230,12 @@ static void draw_view(const game_t *game, uint32_t viewer, uint32_t now_ms) {
     const struct Player *me = &game->players[viewer];
     hub75_clear();
     switch (game->phase) {
+    case PHASE_MENU:
+        draw_main_menu(0);
+        break;
+    case PHASE_BOOK_CLOSING:
+        draw_main_menu(now_ms - game->phase_start_ms);
+        break;
     case PHASE_COUNTDOWN: {
         const uint32_t elapsed = now_ms - game->phase_start_ms;
         draw_countdown_number((char)('3' - (char)(elapsed / 1000U)));

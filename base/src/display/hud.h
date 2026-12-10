@@ -62,6 +62,7 @@ void draw_round_result(int result, uint32_t elapsed_ms, uint8_t wins,
                        const struct Player *opponent);
 void draw_match_score(uint8_t wins, uint8_t opponent_wins, int y);
 void draw_countdown_number(char num);
+void draw_main_menu(uint32_t closing_ms);
 
 // in-game HUD (health, mana, spell row) for `player`, with `opponent` as the
 // enemy; health bars glide to new values (player_shown_health)

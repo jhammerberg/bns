@@ -1,7 +1,10 @@
 Game and spells
 ===============
 
-Two players start each round at 100 health and 5 displayed mana. Maximum mana
+Both panels show the open Baud and Sorcery spellbook on startup. Either player
+can cast any recognized spell to flip the book shut and begin the countdown.
+Two players start each round at
+100 health and 5 displayed mana. Maximum mana
 is 10; regeneration is 0.5 per second. Internally, one displayed mana is 10 units.
 The board and simulator count down 3-2-1 before every round, including replays
 after draws and the first round of a new match. Casts are ignored during the
@@ -16,27 +19,27 @@ from the winning castle into its score. At 1.05 seconds the displayed point
 increments and briefly enlarges on both panels. The losing castle briefly dims
 and recovers intact. Draws leave the score unchanged. Match results keep the flag and gold celebration for
 the winner and the collapsing castle and smoke for the loser. Only the match
-winner gets the VICTORY title. After a match, either player can cast after the
-same two-second delay to start a new match at 0-0.
+winner gets the VICTORY title. After five seconds on the final result screen,
+both panels return to the menu. The next cast starts a fresh match at 0-0.
 
 | Spell | Gesture | Mana | Effect |
 | --- | --- | ---: | --- |
-| Fireball | V | 2 | Hits after 700 ms for 10 damage. |
-| Lightning | Zigzag | 3.5 | Hits after 450 ms for 20 damage. Any health damage stuns casting for 1 second. Fully shielding the hit prevents stun. |
-| Shield | Circle | 2 | Absorbs 20 damage, expires after 5 seconds, and cannot be stacked or refreshed while active. Excess damage reaches health. |
+| Fireball | V | 2 | Hits after 700 ms for 15 damage. |
+| Lightning | Zigzag | 3.5 | Hits after 450 ms for 20 damage. Any health damage stuns casting for 2 seconds. Fully shielding the hit prevents stun. |
+| Shield | Circle | 2 | Absorbs 25 damage, expires after 5 seconds, and cannot be stacked or refreshed while active. Excess damage reaches health. |
 | Heal / Cleanse | Triangle | 3 | Removes poison immediately, then heals 5 health every 750 ms, four times. Health damage interrupts remaining healing. Recasting refreshes, not stacks, healing. |
 | Poison | S | 3 | Arrives after 500 ms; deals 4 damage each second for 6 seconds. Shields absorb individual ticks but do not remove poison. |
-| Meteor | Hourglass | 5 | A visible 2-second windup, then 40 damage. Shields absorb damage normally. |
+| Meteor | Hourglass | 5 | A visible 3.5-second windup, then 40 damage. Shields absorb damage normally. |
 
 Poison refreshes its remaining tick count without adding damage per
-tick or postponing the next tick. Lightning refreshes the one-second stun; it
+tick or postponing the next tick. Lightning refreshes the two-second stun; it
 does not add durations. Stunned/otherwise rejected casts spend no mana. Attacks
 already in flight still land while their caster is stunned. Healing cannot
 revive a player. Damage-over-time stops when the round ends.
 
 **Perfect gestures.** A gesture drawn very close to its template casts a
-boosted spell: +10%, rounded half up, at the same mana cost. Fireball 11,
-lightning 22, meteor 44, shield 22 absorption, heal 22 total (6, 6, 5, 5),
+boosted spell: +10%, rounded half up, at the same mana cost. Fireball 17,
+lightning 22, meteor 44, shield 28 absorption, heal 22 total (6, 6, 5, 5),
 poison 26 total (5, 5, then 4 per tick). The wand decides: a match is "perfect"
 when its recognizer distance is under a per-shape threshold in
 `wand/src/shape.c`, set at about the closest 20% of the recorded gestures

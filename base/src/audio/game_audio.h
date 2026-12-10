@@ -5,10 +5,11 @@
 #define GAME_AUDIO_H
 
 #include <stdint.h>
+#include <stdbool.h>
 
 // play the sounds for a set of events (game_take_events())
 void game_audio_play(uint32_t events);
 
-void game_audio_start_music(void);
+void game_audio_set_menu_music(bool enabled);
 
 #endif // GAME_AUDIO_H
